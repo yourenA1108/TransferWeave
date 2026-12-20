@@ -231,6 +231,14 @@ pub fn execute(
 ) -> Json raise Fault {
   let p = Params::read(parse_json(request), "request")
   let op = as_string(p.required("op"), "op")
+  if op == "import" || op == "preflight" {
+    require(
+      sources.length() == 1 && dictionary == None,
+      "inputs",
+      "CSV import takes one source",
+    )
+    return import_job(p, sources[0], op == "preflight", sink)
+  }
   if op == "restore" || op == "unpack" {
     require(sources.length() == 1, "inputs", "restore expects one source")
     guard dictionary is Some(s) else {

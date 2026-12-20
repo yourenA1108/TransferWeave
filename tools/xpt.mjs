@@ -33,7 +33,7 @@ function write(file,b) {
 try {
   if (!action || action==='--help') {
     console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path]')
-    console.log('inspect verify sparse profile preview revise count view csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
+    console.log('import preflight inspect verify sparse profile preview revise count view csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
   } else {
     const seen = new Set()
     while (args.length) {
@@ -47,7 +47,7 @@ try {
       else if (a==='--options') options=v.startsWith('@') ? fs.readFileSync(v.slice(1),'utf8') : v
       else throw Error('unknown flag '+a)
     }
-    const writes=['revise','pack','unpack','csv','select','migrate','restore','upgrade','recode','append','join'].includes(action)
+    const writes=['import','revise','pack','unpack','csv','select','migrate','restore','upgrade','recode','append','join'].includes(action)
     if (writes !== Boolean(out)) throw Error(writes ? '--out required' : 'unexpected --out')
     if ((['restore','unpack'].includes(action)) !== Boolean(dict)) throw Error(['restore','unpack'].includes(action) ? '--dict required' : 'unexpected --dict')
     const opts=options.trim()
