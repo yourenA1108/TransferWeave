@@ -89,6 +89,17 @@ def independent(d):
     job('migrate',f,out=old,error='overwrite')
     check(job('verify',old,opts={'rows':3})['verified'],'existing file modified')
     print('ReadStat V5/V8: distinct aliases, 3x3 data, labels, DATE9., zero, missing, CRC and refusal checks passed')
+    longfmt=d/'longfmt.xpt'
+    rs.write_xport(original,str(longfmt),file_format_version=8,table_name='FMT',
+        variable_format={a:'LONGLONGFMT10.2'},column_labels={a:'Long format'})
+    header=job('inspect',longfmt)
+    check(header['origin']['extended']=='LABELV9','expected long format extension')
+    transfer=d/'format-legacy.xpt'
+    job('migrate',longfmt,out=transfer)
+    back=d/'format-back.xpt'
+    job('restore',transfer,dictionary=str(transfer)+'.json',out=back)
+    check(read(back)[1].original_variable_types[a]=='LONGLONGFMT10.2','LABELV9 lost')
+    print('ReadStat LABELV9 long numeric format restored')
     # Compare arbitrary representable numeric cells against an independent writer.
     rng=np.random.default_rng(317)
     data=rng.uniform(-100,100,(1025,5))

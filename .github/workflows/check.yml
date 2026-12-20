@@ -1,0 +1,41 @@
+name: verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      MOONBIT_INSTALL_VERSION: "0.10.17+093cb8f9c"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned compiler
+        run: |
+          curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Build, test and run
+        run: |
+          moon version --all
+          moon fmt --check
+          for backend in wasm-gc js wasm; do
+            moon check --deny-warn --target "$backend"
+            moon build --release --deny-warn --target "$backend"
+            moon test --deny-warn --target "$backend"
+            moon run src/demo --target "$backend"
+          done
+          moon info
+          git diff --exit-code -- '*.mbti'
+          node tools/stress.mjs
+          moon package
+          python tools/consumer.py
+          python tools/lines.py
+      - name: Independent ReadStat fixtures
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python tools/oracle.py
