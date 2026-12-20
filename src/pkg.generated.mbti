@@ -7,7 +7,17 @@ import {
 }
 
 // Values
+pub fn append(Array[Table], options? : AppendOptions) -> Bytes raise Fault
+
+pub fn append_options(alignment? : Alignment, metadata? : MetadataPolicy, dataset? : String, source_column? : String) -> AppendOptions
+
 pub fn character(String, Int32, label? : String) -> Field
+
+pub fn column_edit(String, name? : String, label? : String, width? : Int32, format? : Format, informat? : Format) -> ColumnEdit
+
+pub fn compare(Table, Table, options? : Comparison) -> Difference raise Fault
+
+pub fn comparison(keys? : Array[String], absolute? : Double, relative? : Double, samples? : Int32, max_rows? : Int32, max_key_bytes? : Int32) -> Comparison
 
 pub fn decode_number(BytesView, offset? : Int32) -> Value raise Fault
 
@@ -17,9 +27,29 @@ pub fn encode_number(Value, width? : Int32, truncate? : Bool) -> Bytes raise Fau
 
 pub fn inspect_source(Source, encoding? : Encoding, single_dataset? : Bool) -> Directory raise Fault
 
+pub fn join(Table, Table, JoinOptions) -> Bytes raise Fault
+
+pub fn join_options(Array[String], mode? : JoinMode, right_prefix? : String, indicator? : String, dataset? : String, max_rows? : Int32, max_key_bytes? : Int32) -> JoinOptions
+
+pub fn migration_plan(Schema, Int32) -> Dictionary raise Fault
+
 pub fn numeric(String, width? : Int32, label? : String, format? : Format) -> Field
 
 pub fn open_table(Bytes, encoding? : Encoding, rows? : Int32) -> Table raise Fault
+
+pub fn parse_query(String) -> Query raise Fault
+
+pub fn plan_append(Array[Table], options? : AppendOptions) -> AppendPlan raise Fault
+
+pub fn plan_join(Table, Table, JoinOptions) -> JoinPlan raise Fault
+
+pub fn plan_recode(Table, RecodeOptions) -> RecodePlan raise Fault
+
+pub fn query(columns? : Array[String], filter? : Predicate, first? : Int32, length? : Int32, skip? : Int32, limit? : Int32, budget? : Int32) -> Query
+
+pub fn recode(Table, RecodeOptions) -> Bytes raise Fault
+
+pub fn recode_options(encoding? : Encoding, sizing? : Sizing, columns? : Array[ColumnEdit], dataset? : String, label? : String) -> RecodeOptions
 
 pub fn schema(String, Array[Field], version? : Version, encoding? : Encoding, label? : String) -> Schema
 
@@ -29,6 +59,96 @@ pub suberror Fault {
 } derive(@debug.Debug)
 
 // Types and methods
+pub(all) struct Adjustment {
+  input : Int32
+  field : String
+  attribute : String
+  observed : String
+  selected : String
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) enum Alignment {
+  MatchNames
+  Union
+  Intersection
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct AppendOptions {
+  alignment : Alignment
+  metadata : MetadataPolicy
+  dataset : String?
+  source_column : String?
+} derive(@debug.Debug)
+
+pub struct AppendPlan {
+  rows : Int32
+  // private fields
+}
+pub fn AppendPlan::changes(Self) -> Array[Adjustment]
+pub fn AppendPlan::schema(Self) -> Schema
+pub fn AppendPlan::write_to(Self, (Bytes) -> Unit raise Fault, budget? : Int32) -> Unit raise Fault
+
+pub(all) struct CellDifference {
+  left_row : Int32
+  right_row : Int32
+  column : String
+  category : String
+  left : Value?
+  right : Value?
+  left_hex : String
+  right_hex : String
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct Change {
+  field : String
+  attribute : String
+  before : String
+  after : String
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+
+pub(all) struct ColumnEdit {
+  source : String
+  name : String?
+  label : String?
+  width : Int32?
+  format : Format?
+  informat : Format?
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct Comparison {
+  keys : Array[String]
+  absolute : Double
+  relative : Double
+  samples : Int32
+  max_rows : Int32
+  max_key_bytes : Int32
+} derive(@debug.Debug)
+
+pub(all) struct Dictionary {
+  revision : Int32
+  original : Schema
+  legacy : Schema
+  rows : Int32
+  changes : Array[Change]
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+pub fn Dictionary::bind(Self, Source) -> Table raise Fault
+pub fn Dictionary::parse(String) -> Self raise Fault
+pub fn Dictionary::serialize(Self) -> String raise Fault
+pub fn Dictionary::validate(Self) -> Unit raise Fault
+
+pub(all) struct Difference {
+  schema_changes : Array[Change]
+  compared_rows : Int32
+  left_only : Int32
+  right_only : Int32
+  moved_rows : Int32
+  different_values : Int32
+  different_bytes : Int32
+  within_tolerance : Int32
+  samples : Array[CellDifference]
+} derive(Eq, ToJson, @debug.Debug)
+pub fn Difference::identical(Self) -> Bool
+
 pub struct Directory {
   start : Int32
   bounds : RowBounds
@@ -66,10 +186,54 @@ pub fn Format::new(String, width? : Int32, decimals? : Int32) -> Self
 pub fn Format::parse(String) -> Self raise Fault
 pub fn Format::statement(Self) -> String
 
+pub(all) struct JoinCounts {
+  matched : Int32
+  left_only : Int32
+  right_only : Int32
+  written : Int32
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) enum JoinMode {
+  Inner
+  Left
+  Full
+  RequireBoth
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct JoinOptions {
+  keys : Array[String]
+  mode : JoinMode
+  right_prefix : String
+  indicator : String?
+  dataset : String?
+  max_rows : Int32
+  max_key_bytes : Int32
+} derive(@debug.Debug)
+
+pub struct JoinPlan {
+  counts : JoinCounts
+  // private fields
+}
+pub fn JoinPlan::schema(Self) -> Schema
+pub fn JoinPlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
+
+pub struct KeyIndex {
+  key_bytes : Int32
+  // private fields
+}
+pub fn KeyIndex::get(Self, Array[Value], columns? : Array[String]) -> Array[Value]? raise Fault
+pub fn KeyIndex::lookup(Self, Array[Value]) -> Int32? raise Fault
+
 pub(all) enum Kind {
   Numeric
   Character
 } derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+
+pub(all) enum MetadataPolicy {
+  Strict
+  FillEmpty
+  PreferFirst
+} derive(Eq, ToJson, @debug.Debug)
 
 pub(all) struct Origin {
   system : String
@@ -80,10 +244,65 @@ pub(all) struct Origin {
   extended : String
 } derive(Eq, ToJson, @debug.Debug)
 
+pub(all) enum Predicate {
+  Always
+  Check(String, Relation, Value)
+  Between(String, Value, Value)
+  OneOf(String, Array[Value])
+  IsMissing(String)
+  StartsWith(String, String)
+  Contains(String, String)
+  CompareFields(String, Relation, String)
+  All(Array[Predicate])
+  Any(Array[Predicate])
+  Negate(Predicate)
+} derive(ToJson, @debug.Debug)
+
+pub(all) struct Query {
+  columns : Array[String]
+  filter : Predicate
+  first : Int32
+  length : Int32?
+  skip : Int32
+  limit : Int32?
+  budget : Int32
+} derive(@debug.Debug)
+
+pub(all) struct RecodeOptions {
+  encoding : Encoding?
+  sizing : Sizing
+  columns : Array[ColumnEdit]
+  dataset : String?
+  label : String?
+} derive(@debug.Debug)
+
+pub struct RecodePlan {
+  // private fields
+}
+pub fn RecodePlan::schema(Self) -> Schema
+pub fn RecodePlan::widths(Self) -> Array[WidthReport]
+pub fn RecodePlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
+
+pub(all) enum Relation {
+  Equal
+  NotEqual
+  Less
+  AtMost
+  Greater
+  AtLeast
+} derive(Eq, ToJson, @debug.Debug)
+
 pub(all) struct RowBounds {
   minimum : Int32
   maximum : Int32
   declared : Int32?
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct ScanResult {
+  examined : Int32
+  matched : Int32
+  emitted : Int32
+  stopped : Bool
 } derive(Eq, ToJson, @debug.Debug)
 
 pub(all) struct Schema {
@@ -94,10 +313,17 @@ pub(all) struct Schema {
   dataset_type : String
   fields : Array[Field]
 } derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+pub fn Schema::differences(Self, Self) -> Array[Change] raise Fault
 pub fn Schema::pack(Self, Array[Value], truncate? : Bool) -> Bytes raise Fault
 pub fn Schema::row_width(Self) -> Int32 raise Fault
 pub fn Schema::select(Self, Array[String]) -> Self raise Fault
 pub fn Schema::unpack(Self, Bytes) -> Array[Value] raise Fault
+
+pub(all) enum Sizing {
+  Preserve
+  Grow
+  Compact
+} derive(Eq, ToJson, @debug.Debug)
 
 pub struct Source {
   size : Int32
@@ -114,23 +340,48 @@ pub struct Table {
   width : Int32
   // private fields
 }
+pub fn Table::collect(Self, Query, maximum? : Int32) -> Array[Array[Value]] raise Fault
+pub fn Table::count(Self, Query) -> Int32 raise Fault
+pub fn Table::csv(Self, Query, max_chars? : Int32) -> String raise Fault
+pub fn Table::csv_to(Self, Query, (String) -> Unit raise Fault, delimiter? : Char, labels? : Bool) -> ScanResult raise Fault
+pub fn Table::index_by(Self, Array[String], max_rows? : Int32, max_bytes? : Int32) -> KeyIndex raise Fault
+pub fn Table::migrate(Self) -> (Bytes, Dictionary) raise Fault
+pub fn Table::migrate_to(Self, (Bytes) -> Unit raise Fault, budget? : Int32) -> Dictionary raise Fault
 pub fn Table::origin(Self) -> Origin
+pub fn Table::project(Self, Query) -> Bytes raise Fault
+pub fn Table::project_to(Self, Query, (Bytes) -> Unit raise Fault) -> ScanResult raise Fault
 pub fn Table::raw(Self, Int32) -> Bytes raise Fault
+pub fn Table::restore(Self, Dictionary) -> Bytes raise Fault
+pub fn Table::restore_to(Self, Dictionary, (Bytes) -> Unit raise Fault, budget? : Int32) -> Unit raise Fault
 pub fn Table::row(Self, Int32, columns? : Array[String]) -> Array[Value] raise Fault
+pub fn Table::scan(Self, Query, (Int32, Array[Value]) -> Bool raise Fault) -> ScanResult raise Fault
 pub fn Table::schema(Self) -> Schema
+pub fn Table::upgrade(Self) -> Bytes raise Fault
+pub fn Table::upgrade_to(Self, (Bytes) -> Unit raise Fault, budget? : Int32) -> Unit raise Fault
 pub fn Table::value(Self, Int32, String) -> Value raise Fault
+pub fn Table::verify(Self, budget? : Int32) -> Unit raise Fault
 
 pub(all) enum Value {
   Number(Double)
   Missing(Char)
   Text(String)
 } derive(Eq, ToJson, @debug.Debug)
+pub fn Value::is_missing(Self) -> Bool
+pub fn Value::matches(Self, Relation, Self) -> Bool raise Fault
 pub fn Value::render(Self) -> String
 
 pub(all) enum Version {
   V5
   V8
 } derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+
+pub(all) struct WidthReport {
+  field : String
+  source_width : Int32
+  required : Int32
+  output_width : Int32
+  widest_row : Int32?
+} derive(Eq, ToJson, @debug.Debug)
 
 pub struct Writer {
   expected : Int32
