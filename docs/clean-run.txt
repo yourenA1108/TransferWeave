@@ -1,0 +1,182 @@
+Windows x64, local Git clone --no-local. Python external fixtures only. No published dependency.
+
+$ git rev-parse HEAD
+f0cce024a502cc5c64317918089ee6b809acba85
+
+$ git status --porcelain
+
+
+$ moon version --all
+moon 0.1.20261021 (a4f8933 2026-10-21) ~\.moon\bin\moon.exe
+moonc v0.10.17+093cb8f9c (2026-10-21) \\?\<profile>\.moon\bin\moonc.exe
+moonrun 0.1.20261021 (a4f8933 2026-10-21) \\?\<profile>\.moon\bin\moonrun.exe
+
+Feature flags enabled: rr_moon_mod,rr_moon_pkg
+
+$ node --version
+v24.24.0
+
+$ python --version
+Python 3.13.7
+
+$ moon fmt --check
+Finished. moon: ran 49 tasks, now up to date
+
+$ moon check --deny-warn
+Finished. moon: ran 7 tasks, now up to date
+
+$ moon build --deny-warn
+Finished. moon: ran 3 tasks, now up to date
+
+$ moon test --deny-warn
+Total tests: 55, passed: 55, failed: 0.
+
+$ moon check --target wasm-gc --deny-warn
+Finished. moon: ran 5 tasks, now up to date
+
+$ moon build --target wasm-gc --deny-warn --release
+Finished. moon: ran 3 tasks, now up to date
+
+$ moon test --target wasm-gc --deny-warn
+Total tests: 55, passed: 55, failed: 0.
+
+$ moon run src/demo --target wasm-gc --deny-warn
+V5 columns: SHIPMENT, SHIPMEN1, WAREHOUS
+rows: 2, identical: true
+shipment_identifier,shipment_inspected,warehouse
+101,.A,南京
+
+$ moon check --target js --deny-warn
+Finished. moon: ran 7 tasks, now up to date
+
+$ moon build --target js --deny-warn --release
+Finished. moon: ran 5 tasks, now up to date
+
+$ moon test --target js --deny-warn
+Total tests: 55, passed: 55, failed: 0.
+
+$ moon run src/demo --target js --deny-warn
+V5 columns: SHIPMENT, SHIPMEN1, WAREHOUS
+rows: 2, identical: true
+shipment_identifier,shipment_inspected,warehouse
+101,.A,南京
+
+$ moon check --target wasm --deny-warn
+Finished. moon: no work to do
+
+$ moon build --target wasm --deny-warn --release
+Finished. moon: ran 3 tasks, now up to date
+
+$ moon test --target wasm --deny-warn
+Total tests: 55, passed: 55, failed: 0.
+
+$ moon run src/demo --target wasm --deny-warn
+V5 columns: SHIPMENT, SHIPMEN1, WAREHOUS
+rows: 2, identical: true
+shipment_identifier,shipment_inspected,warehouse
+101,.A,南京
+
+$ moon info
+Finished. moon: ran 2 tasks, now up to date
+
+$ git diff --exit-code -- *.mbti
+
+
+$ python tools/lines.py
+src/append.mbt                    347  278
+src/base.mbt                      206  162
+src/bridge/bridge.mbt              26   22
+src/compare.mbt                   339  276
+src/csv_import.mbt                245  204
+src/csv_read.mbt                  273  219
+src/delivery.mbt                  167  131
+src/exact_csv.mbt                 151  123
+src/index.mbt                     172  140
+src/jobs.mbt                      286  227
+src/join.mbt                      216  179
+src/migration.mbt                 283  233
+src/params.mbt                    327  244
+src/precision.mbt                  62   47
+src/profile.mbt                   436  353
+src/read.mbt                      313  265
+src/recode.mbt                    229  191
+src/revision.mbt                  336  283
+src/scan.mbt                      224  188
+src/schema.mbt                    355  287
+src/segments.mbt                  312  259
+src/source.mbt                    180  144
+src/sparse.mbt                    243  201
+src/where.mbt                     213  174
+src/write.mbt                     246  208
+MoonBit implementation: 6187. Excluding punctuation-only lines: 5038.
+
+$ node tools/stress.mjs
+{"node":"v24.24.0","file":20561200,"rows":5000,"rowWidth":4112,"matched":66,"sparseBytes":3408,"denseBytes":823680,"largestRead":61680,"verifyMilliseconds":30}
+2500 deterministic mutations, no trap or out-of-range read; controlled errors: 1809
+
+$ moon package
+Warning: 'repository' field is not set or empty in module manifest
+Running moon check ...
+Finished. moon: ran 3 tasks, now up to date
+Check passed
+Package to \\?\<fresh clone>\_build\publish\local-transferweave-0.1.0.zip
+local package SHA256 99b250a8c7c04593dd3760c1190f4bcecabbdd40b268b9848dc49a51501dacd7
+package contents verified 71 entries
+
+$ python tools/consumer.py
+local-transferweave-0.1.0.zip 71 members
+wasm-gc consumer PASS
+js consumer PASS
+
+$ node tools/xpt.mjs import examples/input.csv --options @examples/import.json --out work/trial/current.xpt
+
+$ node tools/xpt.mjs migrate work/trial/current.xpt --out work/trial/legacy.xpt
+aliases ['SHIPMENT', 'SHIPMEN1', 'WAREHOUS']
+
+$ node tools/xpt.mjs restore work/trial/legacy.xpt --dict work/trial/legacy.xpt.json --out work/trial/back.xpt
+
+$ node tools/xpt.mjs compare work/trial/current.xpt work/trial/back.xpt
+{"identical": true, "report": {"schema_changes": [], "compared_rows": 3, "left_only": 0, "right_only": 0, "moved_rows": 0, "different_values": 0, "different_bytes": 0, "within_tolerance": 0, "samples": []}}
+
+$ node tools/xpt.mjs view work/trial/back.xpt --options @examples/filter.json
+[{'index': 0, 'values': [['Text', 'North, bay 1'], ['Missing', 'A']]}, {'index': 2, 'values': [['Text', '广州'], ['Missing', '_']]}]
+
+$ python tools/oracle.py --nhanes --cache <external fixture cache>
+pyreadstat 1.3.8 pandas 3.1.0 numpy 2.5.4
+ReadStat V5/V8: distinct aliases, 3x3 data, labels, DATE9., zero, missing, CRC and refusal checks passed
+ReadStat LABELV9 long numeric format restored
+ReadStat numeric matrix: 5125/5125 cells equal including NaN positions
+CSV exact, revision, stale edit, projection, recode, segmented transport and union append passed
+DEMO_J 3412720 c0b46e0345ea19404928656277c8b0d10b0cca348a9b2fe4fc3c67e8b7ee73ec
+BMX_J 1466000 8d675e42d8826ac98714b2c3dd4c5138a5e353fb4424f7eff5e6db4a01ce838a
+NHANES join {'matched': 8704, 'left_only': 550, 'right_only': 0, 'written': 9254} exact cells 610764 plus 9254 membership flags
+last SEQN 102956.0 sparse bytes excluding directory 8
+pandas XPORT differences 18308 all verified as 8 zero bytes; ReadStat gives 0
+profile means and sample deviations match at rtol=1e-12
+joined V8 -> V5 -> V8: schema and all observation bytes preserved
+PASS
+
+$ moon version --all
+moon 0.1.20261207 (454d7df 2026-12-07) <project>\work\sdk\bin\moon.exe
+moonc v1.0.0-rc2+ca74ebe6d (2026-12-04) <project>\work\sdk\bin\moonc.exe
+moonrun 0.1.20261207 (454d7df 2026-12-07) <project>\work\sdk\bin\moonrun.exe
+
+$ python tools/competitors.py --cache <external fixture cache>
+any07557/moonxpt accepted v5
+rejected v8: any07557/moonxpt.XptError.XptError
+Total tests: 2, passed: 2, failed: 0.
+ihb2032/MoonFrame accepted v5
+rejected v8: Unsupported("xport: byte 0: the library header record names LIBV8, a later version of the transport format, and this reader reads Version 5 files")
+Total tests: 2, passed: 2, failed: 0.
+TransferWeave 5 {"rows":3,"row_width":19,"verified":true}
+TransferWeave 8 {"rows":3,"row_width":19,"verified":true}
+
+$ moon test --target-dir work/rcbuild --target wasm-gc
+rc2 non-strict, deprecation warnings omitted: Total tests: 55, passed: 55, failed: 0.
+
+$ moon test --target-dir work/rcbuild --target js
+rc2 non-strict, deprecation warnings omitted: Total tests: 55, passed: 55, failed: 0.
+
+$ git status --porcelain
+
+PASS: clean source checkout, local artifact and isolated consumer. No online publication or hosted CI.

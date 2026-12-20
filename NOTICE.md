@@ -9,7 +9,7 @@
 | [ReadStat](https://github.com/WizardMac/ReadStat) MIT 与 [pyreadstat](https://github.com/Roche/pyreadstat) 1.3.8 Apache-2.0 | 外部读写参照。仅在 Python 验证环境安装，不移植、不打包 |
 | pandas 3.1.0、NumPy 2.5.4、narwhals 2.31.0 | 测试依赖。pandas 为 BSD-3-Clause，NumPy 的 wheel 元数据列有 BSD-3-Clause、0BSD、MIT、Zlib 和 CC0-1.0，narwhals 为 MIT。只提供版本清单 |
 | [MoonFrame](https://github.com/ihb2032/MoonFrame) Apache-2.0 与 [MoonXPT](https://github.com/any07557-wq/-MoonXPT) MIT | tools/competitors.py 的对照对象，源码只在本地 work 临时目录读取和编译，不加入发布包，固定版本见调查记录 |
-| [DEMO_J](https://wwwn.cdc.gov/nchs/data/nhanes/public/2017/datafiles/DEMO_J.htm) 及 [BMX_J](https://wwwn.cdc.gov/nchs/data/nhanes/public/2017/datafiles/BMX_J.htm) | CDC/NCHS NHANES 2017–2018 公共使用数据，取自公开数据入口。仅用于格式互操作、行数和字段一致性核验。未打包原始记录、合表或个人样本。下载者应遵守 [NCHS 数据使用要求](https://www.cdc.gov/nchs/data_access/restrictions.htm)，不得尝试识别个人 |
+| [DEMO_J](https://wwwn.cdc.gov/nchs/data/nhanes/public/2017/datafiles/DEMO_J.htm) 及 [BMX_J](https://wwwn.cdc.gov/nchs/data/nhanes/public/2017/datafiles/BMX_J.htm) | CDC/NCHS NHANES 2017–2018 公共使用数据，取自公开数据入口。仅用于格式互操作、行数和字段一致性核验。未打包原始记录、合表或个人样本。下载者应遵守 [NCHS 数据使用要求](https://www.cdc.gov/nchs/policy/data-user-agreement.html)，不得尝试识别个人 |
 | examples、单元测试、tools/stress.mjs | 自编虚构仓库出货信息、手算向量及确定性生成器。测试文件留在临时目录 |
 | pkg.generated.mbti | 由 moon info 从本项目代码产生。可复生成，排除于实现规模统计 |
 
