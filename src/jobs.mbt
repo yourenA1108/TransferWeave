@@ -179,13 +179,9 @@ fn single_job(
       p.done()
       Json(migration_plan(t.schema(), t.rows))
     }
-    "pack" => {
+    "pack" | "migrate" => {
       p.done()
-      Json(t.pack_to(sink))
-    }
-    "migrate" => {
-      p.done()
-      Json(t.migrate_to(sink))
+      t.deliver(sink, segmented=op == "pack").manifest()
     }
     "recode" | "widths" => {
       let options = p.recode_options()
@@ -238,16 +234,14 @@ pub fn execute(
       reject("dictionary", "supply a migration dictionary")
     }
     p.done()
-    if op == "unpack" {
-      let d = PackedDictionary::parse(s)
-      let t = d.bind(sources[0])
-      t.unpack_to(d, sink)
-      return { "rows": Json(t.rows), "schema": Json(d.original) }
-    }
-    let d = Dictionary::parse(s)
-    let t = d.bind(sources[0])
-    t.restore_to(d, sink)
-    return { "rows": Json(t.rows), "schema": Json(d.original) }
+    let delivery = Delivery::parse(s)
+    require(
+      delivery.segmented() == (op == "unpack"),
+      "manifest",
+      "wrong restore mode",
+    )
+    let meta = delivery.restore_to(sources[0], sink)
+    return { "rows": Json(delivery.rows()), "schema": Json(meta) }
   }
   require(
     dictionary == None,
