@@ -1,0 +1,8 @@
+/work/
+/_build/
+/target/
+/.mooncakes/
+*.tmp
+__pycache__/
+*.xpt
+*.zip
