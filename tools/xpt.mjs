@@ -33,7 +33,7 @@ function write(file,b) {
 try {
   if (!action || action==='--help') {
     console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path]')
-    console.log('import preflight inspect verify sparse profile preview revise count view csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
+    console.log('import preflight inspect verify sparse profile preview revise count view csv-audit csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
   } else {
     const seen = new Set()
     while (args.length) {

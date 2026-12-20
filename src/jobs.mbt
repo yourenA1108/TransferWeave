@@ -107,6 +107,7 @@ fn query_job(
     }
     "csv" => {
       let labels = p.flag("labels")
+      let exact = p.flag("exact")
       let sep = match p.text("delimiter", ",") {
         "," => ','
         ";" => ';'
@@ -114,6 +115,15 @@ fn query_job(
         _ => reject("delimiter", "unsupported CSV delimiter")
       }
       p.done()
+      if exact {
+        require(!labels, "csv", "exact mode requires variable names")
+        let schema = t.exact_csv_to(
+          q,
+          s => sink(@utf8.encode(s)),
+          delimiter=sep,
+        )
+        return { "schema": Json(schema), "lossless": true }
+      }
       let result = t.csv_to(
         q,
         s => sink(@utf8.encode(s)),
@@ -165,6 +175,7 @@ fn single_job(
 ) -> Json raise Fault {
   match op {
     "sparse" => sparse_job(p, t)
+    "csv-audit" => audit_job(p, t)
     "profile" => profile_job(p, t)
     "revise" | "preview" => revision_job(p, t, op == "preview", sink)
     "verify" => {
