@@ -166,6 +166,7 @@ fn single_job(
   match op {
     "sparse" => sparse_job(p, t)
     "profile" => profile_job(p, t)
+    "revise" | "preview" => revision_job(p, t, op == "preview", sink)
     "verify" => {
       let budget = p.size("budget", 65536)
       p.done()
