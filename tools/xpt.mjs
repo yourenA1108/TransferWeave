@@ -33,7 +33,7 @@ function write(file,b) {
 try {
   if (!action || action==='--help') {
     console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path]')
-    console.log('inspect verify count view csv select lookup compare join append plan migrate restore upgrade widths recode')
+    console.log('inspect verify count view csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
   } else {
     const seen = new Set()
     while (args.length) {
@@ -47,9 +47,9 @@ try {
       else if (a==='--options') options=v.startsWith('@') ? fs.readFileSync(v.slice(1),'utf8') : v
       else throw Error('unknown flag '+a)
     }
-    const writes=['csv','select','migrate','restore','upgrade','recode','append','join'].includes(action)
+    const writes=['pack','unpack','csv','select','migrate','restore','upgrade','recode','append','join'].includes(action)
     if (writes !== Boolean(out)) throw Error(writes ? '--out required' : 'unexpected --out')
-    if ((action==='restore') !== Boolean(dict)) throw Error(action==='restore' ? '--dict required' : 'unexpected --dict')
+    if ((['restore','unpack'].includes(action)) !== Boolean(dict)) throw Error(['restore','unpack'].includes(action) ? '--dict required' : 'unexpected --dict')
     const opts=options.trim()
     if (!opts.startsWith('{') || !opts.endsWith('}')) throw Error('expected options object')
     const inner=opts.slice(1,-1).trim()
@@ -66,7 +66,7 @@ try {
       return stat.size
     })
     const data=out ? stage(out) : null
-    const side=action==='migrate' ? stage(out+'.json') : null
+    const side=['migrate','pack'].includes(action) ? stage(out+'.json') : null
     globalThis.transferWeaveHost={
       sizes,
       read(i,p,n) {

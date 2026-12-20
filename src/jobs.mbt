@@ -179,6 +179,10 @@ fn single_job(
       p.done()
       Json(migration_plan(t.schema(), t.rows))
     }
+    "pack" => {
+      p.done()
+      Json(t.pack_to(sink))
+    }
     "migrate" => {
       p.done()
       Json(t.migrate_to(sink))
@@ -228,12 +232,18 @@ pub fn execute(
 ) -> Json raise Fault {
   let p = Params::read(parse_json(request), "request")
   let op = as_string(p.required("op"), "op")
-  if op == "restore" {
+  if op == "restore" || op == "unpack" {
     require(sources.length() == 1, "inputs", "restore expects one source")
     guard dictionary is Some(s) else {
       reject("dictionary", "supply a migration dictionary")
     }
     p.done()
+    if op == "unpack" {
+      let d = PackedDictionary::parse(s)
+      let t = d.bind(sources[0])
+      t.unpack_to(d, sink)
+      return { "rows": Json(t.rows), "schema": Json(d.original) }
+    }
     let d = Dictionary::parse(s)
     let t = d.bind(sources[0])
     t.restore_to(d, sink)
