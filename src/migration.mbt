@@ -1,0 +1,330 @@
+///|
+/// Metadata adjustments stored outside a legacy file. No row values are embedded.
+pub(all) struct Change {
+  field : String
+  attribute : String
+  before : String
+  after : String
+} derive(Eq, ToJson, FromJson, @debug.Debug)
+
+///|
+pub(all) struct Dictionary {
+  revision : Int32
+  original : Schema
+  legacy : Schema
+  rows : Int32
+  changes : Array[Change]
+} derive(Eq, ToJson, FromJson, @debug.Debug)
+
+///|
+fn record_change(
+  changes : Array[Change],
+  field : String,
+  attribute : String,
+  before : String,
+  after : String,
+) -> Unit {
+  if before != after {
+    changes.push({ field, attribute, before, after, })
+  }
+}
+
+///|
+fn legacy_format(f : Format) -> Format {
+  if f.name.length() <= 8 {
+    f
+  } else {
+    Format::new("")
+  }
+}
+
+///|
+fn abbreviated(s : String, enc : Encoding, limit : Int32) -> String raise Fault {
+  if enc.encode(s).length() <= limit {
+    return s
+  }
+  let b = StringBuilder()
+  let mut used = 0
+  for c in s {
+    let n = enc.encode(c.to_string()).length()
+    if n > limit - used {
+      break
+    }
+    b.write_char(c)
+    used += n
+  }
+  b.to_string().trim_end(chars=" ").to_owned()
+}
+
+///|
+/// Reserve all original short names first. This makes a later, already
+/// legal variable immune to collisions with an earlier long name.
+fn aliases(s : Schema) -> Array[String] raise Fault {
+  let used : Map[String, Bool] = Map([])
+  let names : Array[String] = []
+  for f in s.fields {
+    let name = f.name.to_upper()
+    if name.length() <= 8 {
+      used[name] = true
+    }
+  }
+  let mut seq = 0
+  for f in s.fields {
+    let name = f.name.to_upper()
+    if name.length() <= 8 {
+      names.push(name)
+      continue
+    }
+    let mut candidate = name[:8].to_owned()
+    while used.contains(candidate) {
+      seq += 1
+      require(seq <= 9999999, "aliases", "exhausted legacy identifiers")
+      let suffix = seq.to_string()
+      candidate = name[:8 - suffix.length()].to_owned() + suffix
+    }
+    used[candidate] = true
+    names.push(candidate)
+  }
+  names
+}
+
+///|
+pub fn migration_plan(s : Schema, rows : Int32) -> Dictionary raise Fault {
+  let source = layout(s)
+  ignore(times(rows, source.width))
+  require(s.version == V8, "migration", "a V8 source is required")
+  require(
+    s.fields.length() <= 9999,
+    "migration",
+    "V5 cannot represent this many variables",
+  )
+  let changes = []
+  let names = aliases(s)
+  let dataset = abbreviated(s.dataset.to_upper(), Ascii, 8)
+  record_change(changes, "", "dataset", s.dataset, dataset)
+  let fields = []
+  for i, old in s.fields {
+    require(
+      old.kind != Character || old.width <= 200,
+      "migration",
+      "\{old.name} exceeds the V5 character limit, project or explicitly recode first",
+    )
+    let name = names[i]
+    let label = abbreviated(old.label, s.encoding, 40)
+    let format = legacy_format(old.format)
+    let informat = legacy_format(old.informat)
+    record_change(changes, old.name, "name", old.name, name)
+    record_change(changes, old.name, "label", old.label, label)
+    record_change(
+      changes,
+      old.name,
+      "format",
+      old.format.statement(),
+      format.statement(),
+    )
+    record_change(
+      changes,
+      old.name,
+      "informat",
+      old.informat.statement(),
+      informat.statement(),
+    )
+    fields.push({ ..old, name, label, format, informat, })
+  }
+  let legacy : Schema = { ..s, version: V5, dataset, fields, }
+  let output = layout(legacy)
+  require(
+    source.offsets == output.offsets && source.width == output.width,
+    "layout",
+    "downgrade unexpectedly changed field positions",
+  )
+  { revision: 1, original: source.meta, legacy, rows, changes, }
+}
+
+///|
+pub fn Dictionary::validate(self : Dictionary) -> Unit raise Fault {
+  require(self.revision == 1, "dictionary", "unknown revision")
+  let expected = migration_plan(self.original, self.rows)
+  require(
+    self == expected,
+    "dictionary",
+    "noncanonical aliases, metadata or change list",
+  )
+}
+
+///|
+pub fn Dictionary::serialize(self : Dictionary) -> String raise Fault {
+  self.validate()
+  Json(self).stringify()
+}
+
+///|
+fn parse_json(s : String) -> Json raise Fault {
+  @json.parse(s[:], max_nesting_depth=64, reject_duplicate_keys=true) catch {
+    _ => reject("json", "invalid JSON or duplicate key")
+  }
+}
+
+///|
+pub fn Dictionary::parse(s : String) -> Dictionary raise Fault {
+  let input = parse_json(s)
+  let d : Dictionary = @json.from_json(input) catch {
+    _ => reject("dictionary", "missing or invalid dictionary fields")
+  }
+  // Derived decoders may ignore unknown fields. Refuse them on a reversible path.
+  require(Json(d) == input, "dictionary", "unexpected or noncanonical fields")
+  d.validate()
+  d
+}
+
+///|
+fn Table::check_dictionary(self : Table, d : Dictionary) -> Unit raise Fault {
+  d.validate()
+  require(self.rows == d.rows, "dictionary", "legacy observation count differs")
+  require(
+    self.plan().meta == d.legacy,
+    "dictionary",
+    "legacy schema differs from recorded schema",
+  )
+}
+
+///|
+pub fn Dictionary::bind(
+  self : Dictionary,
+  source : Source,
+) -> Table raise Fault {
+  self.validate()
+  let table = inspect_source(source, encoding=self.legacy.encoding).bind(
+    rows=self.rows,
+  )
+  table.check_dictionary(self)
+  table
+}
+
+///|
+/// Read only contiguous blocks of whole rows. Validate every numeric and
+/// character cell before transferring a block. Never pass through Double
+/// for writing, including non-exact IBM fractions.
+fn Table::blocks(
+  self : Table,
+  first : Int32,
+  count : Int32,
+  budget : Int32,
+  visit : (Int32, Bytes) -> Bool raise Fault,
+) -> Unit raise Fault {
+  span(first, count, self.rows)
+  require(
+    budget >= 1 && budget <= 16777216,
+    "budget",
+    "expected 1..16777216 bytes",
+  )
+  let batch = if budget < self.width { 1 } else { budget / self.width }
+  let mut i = first
+  let end = first + count
+  while i < end {
+    let n = if end - i < batch { end - i } else { batch }
+    let b = self.directory.source.read(self.position(i), n * self.width)
+    if !visit(i, b) {
+      break
+    }
+    i += n
+  }
+}
+
+///|
+fn Layout::validate_raw(
+  self : Layout,
+  b : BytesView,
+  base : Int32,
+) -> Unit raise Fault {
+  for i, f in self.meta.fields {
+    let p = self.offsets[i]
+    ignore(f.decode(b[p:p + f.width], self.meta.encoding, base + p))
+  }
+}
+
+///|
+pub fn Table::verify(self : Table, budget~ : Int32 = 65536) -> Unit raise Fault {
+  let l = self.plan()
+  self.blocks(0, self.rows, budget, (i, block) => {
+    let start = self.position(i)
+    for p = 0; p < block.length(); p = p + self.width {
+      l.validate_raw(block[p:p + self.width], start + p)
+    }
+    true
+  })
+}
+
+///|
+fn Table::copy_data(
+  self : Table,
+  output : Schema,
+  sink : (Bytes) -> Unit raise Fault,
+  budget : Int32,
+) -> Unit raise Fault {
+  let w = Writer::new(output, self.rows, sink)
+  let l = self.plan()
+  self.blocks(0, self.rows, budget, (i, block) => {
+    let start = self.position(i)
+    for p = 0; p < block.length(); p = p + self.width {
+      l.validate_raw(block[p:p + self.width], start + p)
+    }
+    w.copy_rows(block)
+    true
+  })
+  w.finish()
+}
+
+///|
+pub fn Table::migrate_to(
+  self : Table,
+  sink : (Bytes) -> Unit raise Fault,
+  budget~ : Int32 = 65536,
+) -> Dictionary raise Fault {
+  let d = migration_plan(self.schema(), self.rows)
+  self.copy_data(d.legacy, sink, budget)
+  d
+}
+
+///|
+pub fn Table::migrate(self : Table) -> (Bytes, Dictionary) raise Fault {
+  let b = @buffer.Buffer()
+  let dict = self.migrate_to(chunk => b.write_bytes(chunk[:]))
+  (b.to_bytes(), dict)
+}
+
+///|
+pub fn Table::restore_to(
+  self : Table,
+  d : Dictionary,
+  sink : (Bytes) -> Unit raise Fault,
+  budget~ : Int32 = 65536,
+) -> Unit raise Fault {
+  self.check_dictionary(d)
+  self.copy_data(d.original, sink, budget)
+}
+
+///|
+pub fn Table::restore(self : Table, d : Dictionary) -> Bytes raise Fault {
+  let b = @buffer.Buffer()
+  self.restore_to(d, chunk => b.write_bytes(chunk[:]))
+  b.to_bytes()
+}
+
+///|
+/// Upgrade an ordinary V5 file without inventing long names.
+pub fn Table::upgrade_to(
+  self : Table,
+  sink : (Bytes) -> Unit raise Fault,
+  budget~ : Int32 = 65536,
+) -> Unit raise Fault {
+  require(self.plan().meta.version == V5, "upgrade", "expected V5 input")
+  self.copy_data({ ..self.schema(), version: V8, }, sink, budget)
+}
+
+///|
+pub fn Table::upgrade(self : Table) -> Bytes raise Fault {
+  let b = @buffer.Buffer()
+  self.upgrade_to(chunk => b.write_bytes(chunk[:]))
+  b.to_bytes()
+}
