@@ -165,6 +165,7 @@ fn single_job(
 ) -> Json raise Fault {
   match op {
     "sparse" => sparse_job(p, t)
+    "profile" => profile_job(p, t)
     "verify" => {
       let budget = p.size("budget", 65536)
       p.done()
