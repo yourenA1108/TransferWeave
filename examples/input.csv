@@ -1,0 +1,4 @@
+shipment_id,shipment_status,warehouse
+1001,.A,"North, bay 1"
+1002,1,南京
+1003,._,广州

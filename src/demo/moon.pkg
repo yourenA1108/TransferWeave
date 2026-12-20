@@ -1,0 +1,5 @@
+import {
+  "local/transferweave" @x,
+}
+
+pkgtype(kind: "executable")

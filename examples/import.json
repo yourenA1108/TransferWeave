@@ -1,0 +1,10 @@
+{
+  "schema": {
+    "dataset": "Shipments",
+    "columns": [
+      {"name":"shipment_id","kind":"numeric","label":"Unique reference from the regional warehouse dispatch register"},
+      {"name":"shipment_status","kind":"numeric"},
+      {"name":"warehouse","kind":"character","width":32}
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "columns": ["warehouse","shipment_status"],
+  "where": ["missing","shipment_status"]
+}

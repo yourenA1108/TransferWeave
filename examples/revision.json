@@ -1,0 +1,8 @@
+{
+  "keys":["shipment_id"],
+  "edits":[
+    {"action":"update","key":[1001],"changes":[
+      {"column":"shipment_status","expected":{"missing":"A"},"replacement":1}
+    ]}
+  ]
+}
