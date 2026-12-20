@@ -241,6 +241,7 @@ fn Field::validate(
 priv struct Layout {
   meta : Schema
   offsets : Array[Int32]
+  physical : Array[Int32]
   by_name : Map[String, Int32]
   width : Int32
 }
@@ -274,7 +275,7 @@ fn layout(s : Schema) -> Layout raise Fault {
     width = plus(width, f.width)
   }
   require(width <= 16777216, "limit", "row exceeds 16 MiB")
-  { meta, offsets, by_name, width, }
+  { meta, offsets, by_name, width, physical: offsets, }
 }
 
 ///|

@@ -197,7 +197,7 @@ fn Observation::get(self : Observation, i : Int32) -> Value raise Fault {
   f.decode(
     self.cell(i),
     self.plan_.meta.encoding,
-    self.pos + self.plan_.offsets[i],
+    self.pos + self.plan_.physical[i],
   )
 }
 

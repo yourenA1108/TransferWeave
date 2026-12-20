@@ -164,6 +164,7 @@ fn single_job(
   sink : (Bytes) -> Unit raise Fault,
 ) -> Json raise Fault {
   match op {
+    "sparse" => sparse_job(p, t)
     "verify" => {
       let budget = p.size("budget", 65536)
       p.done()
