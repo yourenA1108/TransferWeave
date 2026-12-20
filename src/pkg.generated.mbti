@@ -1,0 +1,147 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/transferweave"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn character(String, Int32, label? : String) -> Field
+
+pub fn decode_number(BytesView, offset? : Int32) -> Value raise Fault
+
+pub fn encode(Schema, Array[Array[Value]], truncate? : Bool) -> Bytes raise Fault
+
+pub fn encode_number(Value, width? : Int32, truncate? : Bool) -> Bytes raise Fault
+
+pub fn inspect_source(Source, encoding? : Encoding, single_dataset? : Bool) -> Directory raise Fault
+
+pub fn numeric(String, width? : Int32, label? : String, format? : Format) -> Field
+
+pub fn open_table(Bytes, encoding? : Encoding, rows? : Int32) -> Table raise Fault
+
+pub fn schema(String, Array[Field], version? : Version, encoding? : Encoding, label? : String) -> Schema
+
+// Errors
+pub suberror Fault {
+  Invalid(String, Int32, String)
+} derive(@debug.Debug)
+
+// Types and methods
+pub struct Directory {
+  start : Int32
+  bounds : RowBounds
+  origin : Origin
+  // private fields
+}
+pub fn Directory::bind(Self, rows? : Int32) -> Table raise Fault
+pub fn Directory::schema(Self) -> Schema
+
+pub(all) enum Encoding {
+  Ascii
+  Latin1
+  Windows1252
+  Utf8
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+pub fn Encoding::decode(Self, BytesView, offset? : Int32) -> String raise Fault
+pub fn Encoding::encode(Self, String) -> Bytes raise Fault
+
+pub(all) struct Field {
+  name : String
+  kind : Kind
+  width : Int32
+  label : String
+  format : Format
+  informat : Format
+  right : Bool
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+
+pub(all) struct Format {
+  name : String
+  width : Int32
+  decimals : Int32
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+pub fn Format::new(String, width? : Int32, decimals? : Int32) -> Self
+pub fn Format::parse(String) -> Self raise Fault
+pub fn Format::statement(Self) -> String
+
+pub(all) enum Kind {
+  Numeric
+  Character
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+
+pub(all) struct Origin {
+  system : String
+  release : String
+  created : String
+  modified : String
+  descriptor_size : Int32
+  extended : String
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct RowBounds {
+  minimum : Int32
+  maximum : Int32
+  declared : Int32?
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct Schema {
+  version : Version
+  encoding : Encoding
+  dataset : String
+  label : String
+  dataset_type : String
+  fields : Array[Field]
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+pub fn Schema::pack(Self, Array[Value], truncate? : Bool) -> Bytes raise Fault
+pub fn Schema::row_width(Self) -> Int32 raise Fault
+pub fn Schema::select(Self, Array[String]) -> Self raise Fault
+pub fn Schema::unpack(Self, Bytes) -> Array[Value] raise Fault
+
+pub struct Source {
+  size : Int32
+  block : Int32
+  // private fields
+}
+pub fn Source::bytes(Bytes) -> Self
+pub fn Source::new(Int32, (Int32, Int32) -> Bytes raise Fault, block? : Int32) -> Self raise Fault
+pub fn Source::read(Self, Int32, Int32) -> Bytes raise Fault
+pub fn Source::window(Self, Int32, Int32) -> Self raise Fault
+
+pub struct Table {
+  rows : Int32
+  width : Int32
+  // private fields
+}
+pub fn Table::origin(Self) -> Origin
+pub fn Table::raw(Self, Int32) -> Bytes raise Fault
+pub fn Table::row(Self, Int32, columns? : Array[String]) -> Array[Value] raise Fault
+pub fn Table::schema(Self) -> Schema
+pub fn Table::value(Self, Int32, String) -> Value raise Fault
+
+pub(all) enum Value {
+  Number(Double)
+  Missing(Char)
+  Text(String)
+} derive(Eq, ToJson, @debug.Debug)
+pub fn Value::render(Self) -> String
+
+pub(all) enum Version {
+  V5
+  V8
+} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+
+pub struct Writer {
+  expected : Int32
+  size : Int32
+  // private fields
+}
+pub fn Writer::finish(Self) -> Unit raise Fault
+pub fn Writer::new(Schema, Int32, (Bytes) -> Unit raise Fault) -> Self raise Fault
+pub fn Writer::push(Self, Array[Value], truncate? : Bool) -> Unit raise Fault
+pub fn Writer::written(Self) -> Int32
+
+// Type aliases
+
+// Traits
