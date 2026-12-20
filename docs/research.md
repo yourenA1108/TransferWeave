@@ -1,0 +1,30 @@
+# 选题调查与技术去留实验
+
+调查日期为 2026-12-21，结论限于当时可见包、仓库和可运行的公开源码。
+
+## 需求与查重
+
+[CDC NHANES 数据入口](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/faq.aspx) 以 XPT 发布调查表，表与字段另有字典。读取者实际面对跨表关联、字段保留和编码解释问题。[美国国会图书馆 V8 格式记录](https://www.loc.gov/preservation/digital/formats/fdd/fdd000467.shtml) 说明了长名与标签扩展。[ReadStat](https://github.com/WizardMac/ReadStat) 和 [pyreadstat](https://github.com/Roche/pyreadstat) 提供独立跨语言参照。本项目直接处理公开 V5 文件，V8 互操作以独立实现生成的文件为依据。没有外部客户签约或用户访谈证据，尚未证明市场规模。
+
+读取 [Mooncakes 模块索引](https://mooncakes.io/api/v0/modules) 的 4,617 条记录，检索名称、说明、关键词及仓库。词组包括 SAS、XPORT、XPT、CDISC、NHANES、ReadStat、统计数据和 SAS7BDAT。补查文档与 GitHub，防止模块元数据漏掉子功能。
+
+- [GitHub XPORT language:MoonBit](https://github.com/search?q=XPORT+language%3AMoonBit&type=repositories) 当次命中 MoonXPT。扩大到 XPORT MoonBit in:readme 后还出现 MoonFrame 和 [Quietcatalpa/sas7bdat](https://github.com/Quietcatalpa/sas7bdat)，后者处理另一种容器。另查 LABELV8、LIBV8、SAS XPT MoonBit 和 XPORT MoonBit 黑客松。统计时没有查到名为 TransferWeave 的仓库。
+- [往届季度获奖名单](https://moonbitlang.github.io/Hackathon2026/quarterly-winners-aug-oct.jpg) 和用户提供的项目名单指向 MoonFrame。无法获取完整的当月在审名单，未公开仓库和未被检索系统收录的功能仍可能重复。
+
+## 同一文件实验
+
+选用 pyreadstat 1.3.8 写两个 3 行 3 列文件。V5 用 FIRST、SECOND、TXT。V8 用 long_shared_first、long_shared_second、txt。V8 首列有超过 40 字节的标签，次列有 DATE9. 格式。两文件都有数值零、负值、普通缺失、三字节字符串。另由独立工具写 LABELV9 的 LONGLONGFMT10.2 文件。
+
+| 对照对象 | 实验入口 | V5 / V8 | 证据范围 |
+|---|---|---|---|
+| [MoonFrame 0.10.0](https://github.com/ihb2032/MoonFrame/blob/4012aa967407557227240d5cf7194ce81f903e40/internal/xport/read.mbt#L60-L76) | internal/xport 的 read_xport_frame | 接受 / 在 LIBV8 拒绝 | 内部读取器，公开 [io/sas.mbt](https://github.com/ihb2032/MoonFrame/blob/4012aa967407557227240d5cf7194ce81f903e40/io/sas.mbt) 调用该路径 |
+| [MoonXPT 0.1.0](https://github.com/any07557-wq/-MoonXPT/blob/bad7ec0158c5585b3a2ba1b0fe99528cfa1ffd7a/metadata.mbt#L37-L40) | read_library(input_from_bytes(...)) | 接受 / 版本拒绝 | 仅验证库头入口，未跑原生 CLI |
+| TransferWeave | verify、migrate、restore、compare | 都接受 | V5 明示 3 行，V8 读取 OBSV8 行数。独立工具核验两端 |
+
+复跑前按 README 编译 JS 并安装验证依赖，随后用 moonc 1.0.0-rc2+ca74ebe6d 执行 `python tools/competitors.py`。脚本从 GitHub 取两份固定提交、核对 ZIP 注释的提交号。在隔离模块中保留目标包原始生产源码和所需导入，仅注入读同一份字节的白盒调用。未运行两个完整项目及其全部依赖。主编译器 0.10.17 无法编译对照版 MoonFrame 的部分新语法，切换编译器后复测成功。
+
+## 独立价值与替代路线
+
+需要的交付物是 V5 文件、可恢复字典和原始观测对比。直接调用上述 V5 工具无法接收 LIBV8。仅替换头字符串会错读表名宽度、长标签和观测起点。转 DataFrame 再写出时，特殊缺失类型、原始格式及非精确 IBM 尾数需额外通道保存。可向已有库贡献 V8 入口，但底层按字节取数、交接清单和分段列恢复并不依赖 DataFrame，因而选择独立的轻量库。可把输出 V5 作为现有工具的输入。
+
+对已有 Python 或 C 环境，ReadStat 是成熟的直接选择。绑定需要额外运行时或二进制部署，移植整套读写器超出当前单表目标。这里根据 SAS 记录布局自行实现 MoonBit 编解码，以外部工具对照。若未来已有包在相同后端拿同一文件完成长名、扩展格式、标签缺失和非精确 IBM 位的双向交接，应重新考虑独立建包或向上游贡献适配层。
