@@ -245,6 +245,7 @@ fn schema_request(v : Json) -> Schema raise Fault {
 ///|
 pub fn parse_schema(s : String) -> Schema raise Fault {
   let data = parse_json(s)
+  integer_fields(data)
   let meta : Schema = @json.from_json(data) catch {
     _ => return layout(schema_request(data)).snapshot()
   }

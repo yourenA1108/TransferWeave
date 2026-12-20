@@ -57,6 +57,9 @@ fn as_double(v : Json, k : String) -> Double raise Fault {
 
 ///|
 fn as_size(v : Json, k : String) -> Int32 raise Fault {
+  if v is Number(_, repr=Some(s)) {
+    return decimal(s, 2147483647, k)
+  }
   let n = as_double(v, k)
   require(
     n >= 0.0 && n <= 2147483647.0 && n.to_int().to_double() == n,
@@ -171,7 +174,7 @@ fn read_literal(v : Json) -> Value raise Fault {
     return Text(s)
   }
   if v is Number(_) {
-    return Number(as_double(v, "literal"))
+    return Number(literal_number(v))
   }
   if v == Json::null() {
     return Missing('.')

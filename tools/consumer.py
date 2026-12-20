@@ -1,0 +1,44 @@
+"""Smoke-test the actual local moon package archive via an explicit local moon.work."""
+from pathlib import Path
+import re, subprocess, tempfile, zipfile
+
+root = Path(__file__).resolve().parents[1]
+latest = max((root/'_build/publish').glob('*.zip'),key=lambda p:p.stat().st_mtime)
+(root/'work').mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
+    lib = Path(tmp)/'dependency'
+    app = Path(tmp)/'consumer'
+    app.mkdir()
+    with zipfile.ZipFile(latest) as z:
+        members=z.namelist()
+        if not {'LICENSE','README.md','moon.mod','src/pkg.generated.mbti'}<=set(members):
+            raise ValueError('incomplete archive')
+        if any(n.startswith(('work/','_build/','.git/')) or n.endswith(('.xpt','.zip','.exe')) for n in members):
+            raise ValueError('unexpected packaged data')
+        print(latest.name,len(members),'members',flush=True)
+        z.extractall(lib)
+    name=re.search(r'name\s*=\s*"([^"]+)"',(lib/'moon.mod').read_text('utf8'))[1]
+    (Path(tmp)/'moon.work').write_text('members = ["consumer", "dependency"]\n','utf8')
+    (app/'moon.mod').write_text('name = "check/downstream"\nversion = "0.1.0"\nimport { "'+name+'@0.1.0" }\n','utf8')
+    (app/'moon.pkg').write_text('import { "'+name+'" @x }\noptions(is_main: true)\n','utf8')
+    (app/'main.mbt').write_text(r'''
+fn check() -> Unit raise @x.Fault {
+  let s=@x.schema("Downstream",[ @x.numeric("identifier"), @x.character("description",20) ])
+  let b=@x.encode(s,[[Number(42.0),Text("warehouse")],[Missing('B'),Text("unknown")]])
+  let t=@x.open_table(b)
+  let (legacy,d)=t.migrate()
+  let old=d.bind(@x.Source::bytes(legacy))
+  let r=@x.open_table(old.restore(d))
+  if !@x.compare(t,r).identical(){abort("round trip")}
+  if r.count(@x.query(filter=IsMissing("identifier")))!=1 {abort("tag lost")}
+  if @x.open_table(@x.append([t,r])).rows!=4 {abort("append")}
+  if r.value(0,"description")!=Text("warehouse"){abort("text")}
+  println("consumer PASS")
+}
+fn main {check() catch {e=>abort(e.description())}}
+''','utf8')
+    for backend in ['wasm-gc','js']:
+        result=subprocess.run(['moon','run','.','--target',backend,'--deny-warn'],cwd=app,capture_output=True,encoding='utf8')
+        if result.returncode or 'consumer PASS' not in result.stdout:
+            raise RuntimeError(result.stderr[:1300]+result.stdout[:200])
+        print(backend,result.stdout.strip())

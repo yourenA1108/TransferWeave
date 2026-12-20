@@ -114,7 +114,9 @@ fn read_fingerprint(j : Json) -> Fingerprint raise Fault {
 
 ///|
 pub fn Delivery::parse(s : String) -> Delivery raise Fault {
-  let p = Params::read(parse_json(s), "manifest")
+  let manifest = parse_json(s)
+  integer_fields(manifest)
+  let p = Params::read(manifest, "manifest")
   require(
     p.text("type", "") == "transferweave/1",
     "manifest",

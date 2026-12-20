@@ -89,6 +89,13 @@ fn Planner::add_row(self : Planner, values : Array[Value]) -> Unit raise Fault {
   self.reserve(l.width)
   let raw = l.pack(values, false)
   let obs : Observation = { plan_: l, raw: raw[:], pos: 0, }
+  for i, value in values {
+    require(
+      obs.get(i) == value,
+      "revision",
+      "inserted value would change in storage",
+    )
+  }
   let key = obs.key(self.index.ids)
   require(
     !self.index.positions.contains(key) && !self.new_keys.contains(key),

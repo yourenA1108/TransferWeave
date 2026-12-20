@@ -122,6 +122,7 @@ pub fn PackedDictionary::validate(self : PackedDictionary) -> Unit raise Fault {
 ///|
 pub fn PackedDictionary::parse(s : String) -> PackedDictionary raise Fault {
   let j = parse_json(s)
+  integer_fields(j)
   let d : PackedDictionary = @json.from_json(j) catch {
     _ => reject("segments", "invalid segmented dictionary")
   }

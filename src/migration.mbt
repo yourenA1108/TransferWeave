@@ -160,7 +160,12 @@ pub fn Dictionary::serialize(self : Dictionary) -> String raise Fault {
 
 ///|
 fn parse_json(s : String) -> Json raise Fault {
-  @json.parse(s[:], max_nesting_depth=64, reject_duplicate_keys=true) catch {
+  @json.parse(
+    s[:],
+    max_nesting_depth=64,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  ) catch {
     _ => reject("json", "invalid JSON or duplicate key")
   }
 }
@@ -168,6 +173,7 @@ fn parse_json(s : String) -> Json raise Fault {
 ///|
 pub fn Dictionary::parse(s : String) -> Dictionary raise Fault {
   let input = parse_json(s)
+  integer_fields(input)
   let d : Dictionary = @json.from_json(input) catch {
     _ => reject("dictionary", "missing or invalid dictionary fields")
   }
