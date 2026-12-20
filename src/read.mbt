@@ -1,0 +1,349 @@
+///|
+pub(all) struct Origin {
+  system : String
+  release : String
+  created : String
+  modified : String
+  descriptor_size : Int32
+  extended : String
+} derive(Eq, ToJson, @debug.Debug)
+
+///|
+pub struct Directory {
+  priv layout_ : Layout
+  priv source : Source
+  start : Int32
+  bounds : RowBounds
+  origin : Origin
+}
+
+///|
+pub struct Table {
+  priv directory : Directory
+  rows : Int32
+  width : Int32
+}
+
+///|
+fn Layout::snapshot(self : Layout) -> Schema {
+  { ..self.meta, fields: self.meta.fields.copy(), }
+}
+
+///|
+pub fn Directory::schema(self : Directory) -> Schema {
+  self.layout_.snapshot()
+}
+
+///|
+pub fn Directory::bind(self : Directory, rows? : Int32) -> Table raise Fault {
+  {
+    directory: self,
+    rows: self.bounds.resolve(rows),
+    width: self.layout_.width,
+  }
+}
+
+///|
+pub fn Table::schema(self : Table) -> Schema {
+  self.directory.schema()
+}
+
+///|
+pub fn Table::origin(self : Table) -> Origin {
+  self.directory.origin
+}
+
+///|
+fn Table::plan(self : Table) -> Layout {
+  self.directory.layout_
+}
+
+///|
+fn Table::position(self : Table, index : Int32) -> Int32 raise Fault {
+  span(index, 1, self.rows)
+  self.directory.start + index * self.width
+}
+
+///|
+pub fn Table::raw(self : Table, index : Int32) -> Bytes raise Fault {
+  self.directory.source.read(self.position(index), self.width)
+}
+
+///|
+pub fn Table::value(
+  self : Table,
+  index : Int32,
+  name : String,
+) -> Value raise Fault {
+  let l = self.plan()
+  let i = l.column(name)
+  let f = l.meta.fields[i]
+  let p = self.position(index) + l.offsets[i]
+  f.decode(self.directory.source.read(p, f.width)[:], l.meta.encoding, p)
+}
+
+///|
+pub fn Table::row(
+  self : Table,
+  index : Int32,
+  columns~ : Array[String] = [],
+) -> Array[Value] raise Fault {
+  let l = self.plan()
+  let p = self.position(index)
+  let ids = l.selection(columns)
+  let data = self.raw(index)
+  ids.map(i => {
+    let f = l.meta.fields[i]
+    let off = l.offsets[i]
+    f.decode(data[off:off + f.width], l.meta.encoding, p + off)
+  })
+}
+
+///|
+fn read_descriptor(
+  b : Bytes,
+  v : Version,
+  enc : Encoding,
+  index : Int32,
+  pos : Int32,
+  at : Int32,
+) -> (Field, Int32) raise Fault {
+  let kind = match word(b, 0) {
+    1 => Numeric
+    2 => Character
+    n => reject("kind", "unknown storage type \{n}", at~)
+  }
+  require(
+    word(b, 6) == index + 1,
+    "ordinal",
+    "unexpected variable number",
+    at=at + 6,
+  )
+  require(
+    dword(b, 84) == pos,
+    "position",
+    "unexpected start for field \{index+1}",
+    at=at + 84,
+  )
+  let width = word(b, 4)
+  let short_name = fixed(b, 8, 8)
+  let long_name = if v == V8 { fixed(b, 88, 32) } else { "" }
+  let name = if long_name != "" { long_name } else { short_name }
+  let size = if v == V8 { word(b, 120) } else { 0 }
+  let label = if size > 40 { "" } else { fixed(b, 16, 40, enc~) }
+  let format : Format = {
+    name: fixed(b, 56, 8),
+    width: word(b, 64),
+    decimals: word(b, 66),
+  }
+  let informat : Format = {
+    name: fixed(b, 72, 8),
+    width: word(b, 80),
+    decimals: word(b, 82),
+  }
+  require(word(b, 68) <= 1, "alignment", "invalid alignment", at=at + 68)
+  let right = word(b, 68) == 1
+  ({ kind, name, width, label, format, informat, right, }, size)
+}
+
+///|
+fn Cursor::extension(
+  self : Cursor,
+  header : Bytes,
+  tag : String,
+  fields : Array[Field],
+  lengths : Array[Int32],
+  enc : Encoding,
+) -> Unit raise Fault {
+  let v9 = tag == "LABELV9"
+  let count = decimal(
+    fixed(header, 48, 32).trim().to_owned(),
+    fields.length(),
+    "extension count",
+  )
+  require(count > 0, "extension", "empty extension")
+  let seen : Map[Int32, Bool] = Map([])
+  for _ in 0..<count {
+    let at = self.pos
+    let info = self.take(if v9 { 10 } else { 6 })
+    let k = word(info, 0) - 1
+    let n = word(info, 2)
+    let l = word(info, 4)
+    let f = if v9 { word(info, 6) } else { 0 }
+    let g = if v9 { word(info, 8) } else { 0 }
+    require(
+      k >= 0 && k < fields.length() && !seen.contains(k),
+      "extension",
+      "invalid or duplicate ordinal \{k+1}",
+      at~,
+    )
+    require(
+      n >= 1 && n <= 32 && l <= 256 && f <= 64 && g <= 64,
+      "extension",
+      "invalid extension lengths",
+      at~,
+    )
+    let b = self.take(n + l + f + g)
+    let old = fields[k]
+    let name = Encoding::Ascii.decode(b[:n])
+    require(name == old.name, "extension", "name mismatch at \{k+1}", at~)
+    require(
+      lengths[k] == 0 || lengths[k] == l,
+      "extension",
+      "inconsistent label length",
+      at~,
+    )
+    let label = enc.decode(b[n:n + l]).trim_end(chars=" ").to_owned()
+    let format = if f == 0 {
+      old.format
+    } else {
+      Format::parse(fixed(b, n + l, f))
+    }
+    let informat = if g == 0 {
+      old.informat
+    } else {
+      Format::parse(fixed(b, n + l + f, g))
+    }
+    fields[k] = { ..old, label, format, informat, }
+    lengths[k] = 0
+    seen[k] = true
+  }
+  self.align()
+}
+
+///|
+fn obs_count(b : Bytes, v : Version) -> Int32? raise Fault {
+  let s = fixed(b, 48, 32).trim().to_owned()
+  if s == "" || s == "000000000000000000000000000000" {
+    return None
+  }
+  require(v == V8, "observation", "unexpected V5 OBS payload")
+  Some(decimal(s, 2147483647, "observation count"))
+}
+
+///|
+pub fn inspect_source(
+  source : Source,
+  encoding~ : Encoding = Utf8,
+  single_dataset~ : Bool = false,
+) -> Directory raise Fault {
+  require(
+    source.size % 80 == 0,
+    "record-size",
+    "expected a multiple of 80 bytes",
+  )
+  let c : Cursor = { source, pos: 0, }
+  let v = match record_id(c.take(80), 0) {
+    "LIBRARY" => V5
+    "LIBV8" => V8
+    other => reject("version", "unsupported library header \{other}", at=0)
+  }
+  let v8 = v == V8
+  let lib = c.take(80)
+  require(
+    lib[:24].equal_to_bytes(b"SAS     SAS     SASLIB  "),
+    "library",
+    "invalid SASLIB identifier",
+    at=80,
+  )
+  ignore(c.take(80))
+  let m = c.record(if v8 { "MEMBV8" } else { "MEMBER" })
+  let size = decimal(fixed(m, 74, 4), 140, "descriptor width")
+  require(
+    size == 140 || (!v8 && size == 136),
+    "descriptor",
+    "unsupported width \{size}",
+    at=314,
+  )
+  ignore(c.record(if v8 { "DSCPTV8" } else { "DSCRPTR" }))
+  let ds = c.take(80)
+  let info = c.take(80)
+  let w = v.name_size()
+  require(
+    fixed(ds, 0, 8) == "SAS" && fixed(ds, 8 + w, 8) == "SASDATA",
+    "dataset",
+    "invalid SASDATA identifier",
+    at=400,
+  )
+  let dataset = fixed(ds, 8, w)
+  let label = fixed(info, 32, 40, enc=encoding)
+  let dataset_type = fixed(info, 72, 8)
+  let h = c.record(if v8 { "NAMSTV8" } else { "NAMESTR" })
+  // Some V8 producers right-align the count in the V5 ten-digit slot.
+  let count = decimal(fixed(h, 48, 10), 32767, "variable count")
+  require(count > 0, "columns", "no variables")
+  let raw = c.take(times(count, size))
+  let fields = []
+  let lengths = []
+  let mut width = 0
+  for i in 0..<count {
+    let p = i * size
+    let (field, n) = read_descriptor(
+      raw[p:p + size].to_owned(),
+      v,
+      encoding,
+      i,
+      width,
+      640 + p,
+    )
+    fields.push(field)
+    lengths.push(n)
+    width = plus(width, field.width)
+  }
+  c.align()
+  let at = c.pos
+  let next = c.take(80)
+  let tag = record_id(next, at)
+  let extended = if v8 && (tag == "LABELV8" || tag == "LABELV9") {
+    tag
+  } else {
+    ""
+  }
+  let obs = if extended != "" {
+    c.extension(next, tag, fields, lengths, encoding)
+    c.record("OBSV8")
+  } else {
+    require(
+      tag == (if v8 { "OBSV8" } else { "OBS" }),
+      "record",
+      "unexpected \{tag}",
+      at~,
+    )
+    next
+  }
+  for i, l in lengths {
+    require(l <= 40, "extension", "missing long label \{i+1}")
+  }
+  let layout_ = layout({
+    version: v,
+    encoding,
+    dataset,
+    label,
+    dataset_type,
+    fields,
+  })
+  let declared = obs_count(obs, v)
+  let start = c.pos
+  let bounds = row_bounds(source, start, width, declared)
+  if declared == None && !single_dataset {
+    check_single(source, start)
+  }
+  let origin : Origin = {
+    system: fixed(ds, 24 + w, 8),
+    release: fixed(ds, 16 + w, 8),
+    created: fixed(ds, 64, 16),
+    modified: fixed(info, 0, 16),
+    descriptor_size: size,
+    extended,
+  }
+  { source, start, layout_, bounds, origin, }
+}
+
+///|
+pub fn open_table(
+  b : Bytes,
+  encoding~ : Encoding = Utf8,
+  rows? : Int32,
+) -> Table raise Fault {
+  inspect_source(Source::bytes(b), encoding~).bind(rows?)
+}
