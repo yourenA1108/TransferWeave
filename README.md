@@ -8,6 +8,10 @@
 
 若两个 IBM 数值只差一个低位，转为 Double 后可能都显示为 15。0.3.0 的筛选、分组和频数仍能区分它们。离线预览标出舍入，命令行使用 `view` 的 `{"wire_detail":true}` 可查看相应字段的原始十六进制。比较报告用 `rounded_differences` 单列这类变化。
 
+## SAS 兼容性
+
+0.3.1 使用有上游 SAS 导出记录的 V8 文件与原生表交叉验证，并按 SAS 论文示例逐字节检查 V5、V8、LABELV9 写出。安装验证依赖后执行 `python tools/sas_reference.py`。本机尚无授权 SAS 运行结果。请查看[证据、限制和双向实测入口](docs/sas.md)。
+
 ## 在浏览器里验证
 
 交付目录中的 `TransferWeave.html` 可以直接用 Chrome 或 Edge 打开，无需起服务器。示例会真实生成长字段名冲突的 V8，导出 V5 后用清单恢复，并比较字典与全部观测。点选 `._` 可查看三次读数的原始字节，再点“模拟改动 1 字节”，确认引擎会拒绝恢复损坏的副本。可以换用自己的单表，或选择 V5 加配套 JSON。详见[离线页说明](docs/lab.md)。
@@ -62,7 +66,7 @@ fn select_pending(bytes : Bytes) -> Bytes raise @x.Fault {
 - `node tools/stress.mjs` 比较普通与稀疏读取的实际字节数，运行 2,500 次确定性变异。
 - `python tools/lines.py` 分文件统计 MoonBit 实现。统计排除测试、示例、空行、注释、接口文件及嵌入的 JS 表达式。
 - Python 3.13 的独立验证环境安装 `python -m pip install -r requirements-dev.txt`，执行 `python tools/oracle.py`。增加 `--nhanes` 会按需下载两份 CDC 公共数据到 work 并核对摘要。请先阅读 [数据使用说明](NOTICE.md)。
-- `python tools/recheck.py --nhanes` 在本地检查基础上增加独立读写、11 个上游样本及两份真实调查表，需先安装验证依赖。仅需小型外部样本可用 `--external`。复用已核对的输入可指定 `--cache 路径`。
+- `python tools/recheck.py --nhanes` 在本地检查基础上增加独立读写、11 个上游样本及两份真实调查表，需先安装验证依赖。无需 CDC 数据时可用 `--external`。复用已核对的输入可指定 `--cache 路径`。
 - 所有命令与预期见 [复验记录](docs/verification.md)。[申报承诺与验收表](docs/commitments.md) 记录本地证据。
 
 ## 适用边界
