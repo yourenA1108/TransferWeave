@@ -112,6 +112,41 @@ def independent(d):
     np.testing.assert_array_equal(actual,read(numbers)[0].values)
     print('ReadStat numeric matrix: 5125/5125 cells equal including NaN positions')
 
+def rejection_cases(d):
+    schema={'schema':{'dataset':'T','columns':[{'name':'id','kind':'numeric'},
+                                               {'name':'price','kind':'numeric'}]}}
+    raw=d/'orders.csv'
+    dest=d/'result.xpt'
+    def refuse(*args, **kw):
+        job(*args,out=dest,**kw)
+        check(not dest.exists() and not Path(str(dest)+'.json').exists(),'published on error')
+        check(not list(d.glob('.transferweave-*')),'staging leak')
+    raw.write_bytes(b'id,price\r\n9007199254740993,15\r\n')
+    refuse('import',raw,opts=schema,error='precision')
+    raw.write_bytes(b'id,price\r\n1,15\r\n2,15\r\n')
+    src=d/'orders.xpt'
+    job('import',raw,opts=schema,out=src)
+    before=bytearray(src.read_bytes())
+    start=before.index(b'HEADER RECORD*******OBSV8')+80
+    check(before[start+8:start+16].hex()=='41f0000000000000','IBM 15')
+    before[start+15]=1
+    src.write_bytes(before)
+    edits={'keys':['id'],'edits':[{'action':'update','key':[1],
+           'changes':[{'column':'price','expected':15,'replacement':16}]}]}
+    refuse('revise',src,opts=edits,error='precondition')
+    check(src.read_bytes()==before,'source changed')
+    old=d/'orders5.xpt'
+    job('migrate',src,out=old)
+    manifest=str(old)+'.json'
+    broken=bytearray(old.read_bytes())
+    broken[-1]^=1
+    bad=d/'wrong.xpt'
+    bad.write_bytes(broken)
+    refuse('restore',bad,dictionary=manifest,error='file CRC differs')
+    job('restore',old,dictionary=manifest,out=dest)
+    check(dest.read_bytes()==before,'low IBM bit lost on restore')
+    print('CLI: precision, precondition and CRC errors leave no output or staging files; exact retry PASS')
+
 def workflows(d):
     f=d/'input.xpt'
     opts=json.loads((ROOT/'examples/import.json').read_text('utf8'))
@@ -204,6 +239,7 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory(dir=ROOT/'work') as tmp:
         d=Path(tmp)
         independent(d)
+        rejection_cases(d)
         workflows(d)
         if args.nhanes:
             args.cache.mkdir(parents=True,exist_ok=True)

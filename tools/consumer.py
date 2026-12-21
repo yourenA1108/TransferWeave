@@ -3,23 +3,27 @@ from pathlib import Path
 import re, subprocess, tempfile, zipfile
 
 root = Path(__file__).resolve().parents[1]
-latest = max((root/'_build/publish').glob('*.zip'),key=lambda p:p.stat().st_mtime)
+manifest = (root/'moon.mod').read_text('utf8')
+name = re.search(r'^name\s*=\s*"([^"]+)"',manifest,re.M)[1]
+version = re.search(r'^version\s*=\s*"([^"]+)"',manifest,re.M)[1]
+archive = root/'_build/publish'/(name.replace('/','-')+'-'+version+'.zip')
 (root/'work').mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
     lib = Path(tmp)/'dependency'
     app = Path(tmp)/'consumer'
     app.mkdir()
-    with zipfile.ZipFile(latest) as z:
+    with zipfile.ZipFile(archive) as z:
         members=z.namelist()
         if not {'LICENSE','README.md','moon.mod','src/pkg.generated.mbti'}<=set(members):
             raise ValueError('incomplete archive')
         if any(n.startswith(('work/','_build/','.git/')) or n.endswith(('.xpt','.zip','.exe')) for n in members):
             raise ValueError('unexpected packaged data')
-        print(latest.name,len(members),'members',flush=True)
+        print(archive.name,len(members),'members',flush=True)
         z.extractall(lib)
-    name=re.search(r'name\s*=\s*"([^"]+)"',(lib/'moon.mod').read_text('utf8'))[1]
+    if (lib/'moon.mod').read_text('utf8') != manifest:
+        raise ValueError('wrong package identity')
     (Path(tmp)/'moon.work').write_text('members = ["consumer", "dependency"]\n','utf8')
-    (app/'moon.mod').write_text('name = "check/downstream"\nversion = "0.1.0"\nimport { "'+name+'@0.1.0" }\n','utf8')
+    (app/'moon.mod').write_text('name = "check/downstream"\nversion = "0.1.0"\nimport { "'+name+'@'+version+'" }\n','utf8')
     (app/'moon.pkg').write_text('import { "'+name+'" @x }\noptions(is_main: true)\n','utf8')
     (app/'main.mbt').write_text(r'''
 fn check() -> Unit raise @x.Fault {
