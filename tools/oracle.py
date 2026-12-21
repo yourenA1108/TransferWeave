@@ -178,6 +178,32 @@ def workflows(d):
     check(job('count',stack)['rows']==6,'append')
     print('CSV exact, revision, stale edit, projection, recode, segmented transport and union append passed')
 
+def nhanes_append(d, demo):
+    # Independent producer: two artificial deliveries of real observations.
+    # Vary column order and text width without changing any data columns.
+    cut=4103
+    first=demo.iloc[:cut].copy()
+    second=demo.iloc[cut:].copy()
+    first['Dispatch']='A'
+    second['Dispatch']='Second batch'
+    left,right=d/'batch-a.xpt',d/'batch-b.xpt'
+    rs.write_xport(first,str(left),file_format_version=8,table_name='First')
+    rs.write_xport(second.iloc[:,::-1],str(right),file_format_version=8,table_name='Second')
+    batches=[job('inspect',file)['schema']['fields'] for file in [left,right]]
+    check([f['name'] for f in batches[0]]==list(first.columns),'first schema')
+    check([f['name'] for f in batches[1]]==list(reversed(first.columns)),'reordered fields')
+    widths=[batches[0][-1]['width'],batches[1][0]['width']]
+    check(widths==[1,12],('producer widths',widths))
+    out=d/'appended.xpt'
+    plan=job('append',left,right,opts={'source_column':'BatchNo'},out=out)
+    check(plan['schema']['fields'][-2]['width']==12,'width truncated')
+    expected=pd.concat([first,second],ignore_index=True)
+    expected['BatchNo']=np.where(np.arange(len(demo))<cut,1.,2.)
+    actual=read(out)[0]
+    same(actual,expected)
+    check(actual.shape==(9254,48),'append shape')
+    print('NHANES split by ReadStat: 4103 + 5151, reversed order, widths 1 -> 12; append exact',actual.size,'cells')
+
 def nhanes(d,cache):
     files=[]
     for stem,digest in DIGEST.items():
@@ -195,13 +221,18 @@ def nhanes(d,cache):
     check(demo.shape==(9254,46) and bmx.shape==(8704,21),'NHANES shape')
     for f,x in zip(files,[demo,bmx]):
         check(job('verify',f)['rows']==len(x),'wrong number of rows')
+    nhanes_append(d,demo)
     joined=d/'combined.xpt'
     counts=job('join',a,b,opts={'keys':['SEQN'],'mode':'left','indicator':'origin'},out=joined)['counts']
     expected=demo.merge(bmx,on='SEQN',how='left',validate='one_to_one')
     got=read(joined)[0]
     same(got[expected.columns],expected)
     check(list(got.origin)==list(np.where(demo.SEQN.isin(bmx.SEQN),'both','left')),'join provenance')
+    check(len(got)==9254 and (got.origin=='both').sum()==8704 and (got.origin=='left').sum()==550,'join counts')
     print('NHANES join',counts,'exact cells',expected.size,'plus',len(got),'membership flags')
+    head=job('sparse',a,opts={'columns':['SEQN'],'first':0,'length':1,'rows':9254,'single_dataset':True})
+    check(head['data'][0]['values'][0][1]==demo.SEQN.iloc[0]==93703,'first ID')
+    print('first SEQN',demo.SEQN.iloc[0])
     sparse=job('sparse',a,opts={'columns':['SEQN'],'first':9253,'length':1,'rows':9254,'single_dataset':True})
     check(sparse['data'][0]['values'][0][1]==demo.SEQN.iloc[-1],'last ID')
     check(sparse['stats']['payload_bytes']==8,'sparse cost')
@@ -219,6 +250,7 @@ def nhanes(d,cache):
     for i,j in mismatches:
         p=offset+(i*46+j)*8
         check(raw[p:p+8]==bytes(8) and demo.iloc[i,j]==0 and via_pandas.iloc[i,j]==2.0**-260,'unexplained mismatch')
+    check(len(mismatches)==18308,'unexpected pandas behavior with pinned versions')
     print('pandas XPORT differences',len(mismatches),'all verified as 8 zero bytes; ReadStat gives 0')
     print('profile means and sample deviations match at rtol=1e-12')
     legacy=d/'all.xpt'
