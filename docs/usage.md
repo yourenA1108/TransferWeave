@@ -30,6 +30,13 @@
 - 用 and、or、not 嵌套表达式。数字缺失顺序为 `._ < . < .A < … < .Z < 任意有限数`。普通缺失用 null，字母缺失用 `{"missing":"A"}`。字符空串视为缺失，字符串按 MoonBit 字符串比较。值的 JSON 输出采用带标签数组，如 `["Missing","A"]`。
 - 行号和数量参数只接受十进制非负整数字面量。数字字面量经 binary64 变换后若改变规范十进制表示就拒绝，绝对值达到 2^53 时使用实际存储的精确整数比较。高精度标识符建议从源端保存成字符列。
 
+## 数字精度与结果解释
+
+- `view` 可加 `{"wire_detail":true}`，每行的 rounded_hex 按字段名列出有舍入的 IBM 原值。Node 24 命令行保留可精确存入 Double 的大整数十进制数字。其他 JSON 读者若自动转浮点仍可能舍入，长编号优先存字符列。
+- 表上的数字筛选在浮点数相等时检查原始有效位。字面量代表传入的 binary64。独立 Value.matches 只比较已解码的值，无法复原被舍去的位。
+- `profile` 的 rounded_key_hex 和频数项的 rounded_hex 区分预览值相同的分组与类别。integral_count 仍指解为双精度后的整数数目，exact_integral_count 按 IBM 原值判断。均值、极值和标准差仍使用双精度。
+- `compare` 的 different_values 保留原有双精度语义。rounded_differences 统计解码相同但原数值不等的格数，属于 different_bytes 的子集。纯补宽、正负零不会计入此项。严格验收请检查 identical，不能只看 different_values。
+
 ## 版本交付
 
 | 动作 | 入口 |

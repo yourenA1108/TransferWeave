@@ -6,6 +6,8 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
+若两个 IBM 数值只差一个低位，转为 Double 后可能都显示为 15。0.3.0 的筛选、分组和频数仍能区分它们。离线预览标出舍入，命令行使用 `view` 的 `{"wire_detail":true}` 可查看相应字段的原始十六进制。比较报告用 `rounded_differences` 单列这类变化。
+
 ## 在浏览器里验证
 
 交付目录中的 `TransferWeave.html` 可以直接用 Chrome 或 Edge 打开，无需起服务器。示例会真实生成长字段名冲突的 V8，导出 V5 后用清单恢复，并比较字典与全部观测。点选 `._` 可查看三次读数的原始字节，再点“模拟改动 1 字节”，确认引擎会拒绝恢复损坏的副本。可以换用自己的单表，或选择 V5 加配套 JSON。详见[离线页说明](docs/lab.md)。
