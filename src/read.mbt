@@ -4,6 +4,8 @@ pub(all) struct Origin {
   release : String
   created : String
   modified : String
+  ordinal_base : Int32
+  numeric_first_positions : Bool
   descriptor_size : Int32
   extended : String
 } derive(Eq, ToJson, @debug.Debug)
@@ -105,7 +107,7 @@ fn read_descriptor(
   v : Version,
   enc : Encoding,
   index : Int32,
-  pos : Int32,
+  ordinal_base : Int32,
   at : Int32,
 ) -> (Field, Int32) raise Fault {
   let kind = match word(b, 0) {
@@ -114,16 +116,10 @@ fn read_descriptor(
     n => reject("kind", "unknown storage type \{n}", at~)
   }
   require(
-    word(b, 6) == index + 1,
+    word(b, 6) == index + ordinal_base,
     "ordinal",
     "unexpected variable number",
     at=at + 6,
-  )
-  require(
-    dword(b, 84) == pos,
-    "position",
-    "unexpected start for field \{index+1}",
-    at=at + 84,
   )
   let width = word(b, 4)
   let short_name = fixed(b, 8, 8)
@@ -153,6 +149,7 @@ fn Cursor::extension(
   tag : String,
   fields : Array[Field],
   lengths : Array[Int32],
+  ordinal_base : Int32,
   enc : Encoding,
 ) -> Unit raise Fault {
   let v9 = tag == "LABELV9"
@@ -166,7 +163,7 @@ fn Cursor::extension(
   for _ in 0..<count {
     let at = self.pos
     let info = self.take(if v9 { 10 } else { 6 })
-    let k = word(info, 0) - 1
+    let k = word(info, 0) - ordinal_base
     let n = word(info, 2)
     let l = word(info, 4)
     let f = if v9 { word(info, 6) } else { 0 }
@@ -273,6 +270,13 @@ pub fn inspect_source(
   let count = decimal(fixed(h, 48, 10), 32767, "variable count")
   require(count > 0, "columns", "no variables")
   let raw = c.take(times(count, size))
+  let ordinal_base = word(raw, 6)
+  require(
+    ordinal_base == 1 || (v8 && ordinal_base == 0),
+    "ordinal",
+    "expected one-based or V8 zero-based numbering",
+    at=646,
+  )
   let fields = []
   let lengths = []
   let mut width = 0
@@ -283,13 +287,14 @@ pub fn inspect_source(
       v,
       encoding,
       i,
-      width,
+      ordinal_base,
       640 + p,
     )
     fields.push(field)
     lengths.push(n)
     width = plus(width, field.width)
   }
+  let numeric_first_positions = check_positions(raw, size, fields, v8)
   c.align()
   let at = c.pos
   let next = c.take(80)
@@ -300,7 +305,7 @@ pub fn inspect_source(
     ""
   }
   let obs = if extended != "" {
-    c.extension(next, tag, fields, lengths, encoding)
+    c.extension(next, tag, fields, lengths, ordinal_base, encoding)
     c.record("OBSV8")
   } else {
     require(
@@ -333,6 +338,8 @@ pub fn inspect_source(
     release: fixed(ds, 16 + w, 8),
     created: fixed(ds, 64, 16),
     modified: fixed(info, 0, 16),
+    ordinal_base,
+    numeric_first_positions,
     descriptor_size: size,
     extended,
   }
@@ -346,4 +353,47 @@ pub fn open_table(
   rows? : Int32,
 ) -> Table raise Fault {
   inspect_source(Source::bytes(b), encoding~).bind(rows?)
+}
+
+///|
+/// Some V8 files use numeric-first in-memory offsets in NAMESTR but
+/// serialize observations in variable order. Accept only a *complete*
+/// second layout. Never guess or sort individual fields by position.
+fn check_positions(
+  raw : Bytes,
+  size : Int32,
+  fields : Array[Field],
+  v8 : Bool,
+) -> Bool raise Fault {
+  let mut numeric_end = 0
+  for field in fields {
+    if field.kind == Numeric {
+      numeric_end = plus(numeric_end, field.width)
+    }
+  }
+  let mut sequential = true
+  let mut grouped = v8
+  let mut ordinary = 0
+  let mut numeric = 0
+  let mut text = numeric_end
+  for i, field in fields {
+    let offset = i * size + 84
+    let actual = dword(raw, offset)
+    let group_offset = if field.kind == Numeric { numeric } else { text }
+    sequential = sequential && actual == ordinary
+    grouped = grouped && actual == group_offset
+    require(
+      sequential || grouped,
+      "position",
+      "inconsistent NAMESTR layout at variable \{i+1}",
+      at=640 + offset,
+    )
+    ordinary = plus(ordinary, field.width)
+    if field.kind == Numeric {
+      numeric = plus(numeric, field.width)
+    } else {
+      text = plus(text, field.width)
+    }
+  }
+  !sequential
 }
