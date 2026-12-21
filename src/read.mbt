@@ -143,6 +143,18 @@ fn read_descriptor(
 }
 
 ///|
+/// A short name may be repeated without width or period by LOC2XPT.
+/// A single blank is also used for the unnamed numeric format (e.g. 12.).
+/// Retain the full inline descriptor in both situations.
+fn extension_format(plain : Format, text : String) -> Format raise Fault {
+  if text == "" || text == plain.name {
+    plain
+  } else {
+    Format::parse(text)
+  }
+}
+
+///|
 fn Cursor::extension(
   self : Cursor,
   header : Bytes,
@@ -194,12 +206,12 @@ fn Cursor::extension(
     let format = if f == 0 {
       old.format
     } else {
-      Format::parse(fixed(b, n + l, f))
+      extension_format(old.format, fixed(b, n + l, f))
     }
     let informat = if g == 0 {
       old.informat
     } else {
-      Format::parse(fixed(b, n + l + f, g))
+      extension_format(old.informat, fixed(b, n + l + f, g))
     }
     fields[k] = { ..old, label, format, informat, }
     lengths[k] = 0
@@ -318,6 +330,31 @@ pub fn inspect_source(
   }
   for i, l in lengths {
     require(l <= 40, "extension", "missing long label \{i+1}")
+    if v8 {
+      // In the SAS macro layout lengths over 8 promise a full name in
+      // LABELV9. Other producers use zero or blank reserved words.
+      for j in 0..<2 {
+        let p = i * size + 122 + j * 2
+        let n = word(raw, p)
+        if n > 8 && n <= 32 {
+          let field = fields[i]
+          let full = if j == 0 {
+            field.format.name
+          } else {
+            field.informat.name
+          }
+          let off = i * size + (if j == 0 { 56 } else { 72 })
+          require(
+            extended == "LABELV9" &&
+            full.length() == n &&
+            full.has_prefix(fixed(raw, off, 8)[:]),
+            "extension",
+            "inconsistent or missing long format name",
+            at=640 + p,
+          )
+        }
+      }
+    }
   }
   let layout_ = layout({
     version: v,

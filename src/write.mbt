@@ -65,8 +65,19 @@ fn write_descriptor(
   out.write_int_be(pos)
   if v8 {
     ascii_field(out, f.name, 32)
+    // SAS XPT2LOC uses these NAMESTR lengths to defer long names to
+    // LABELV9. SAS LENGTH returns one for an empty, blank-filled field.
     put_word(out, label.length())
-    out.write_bytes(Bytes::make(18, b'\x00')[:])
+    put_word(out, if f.format.name == "" { 1 } else { f.format.name.length() })
+    put_word(
+      out,
+      if f.informat.name == "" {
+        1
+      } else {
+        f.informat.name.length()
+      },
+    )
+    out.write_bytes(Bytes::make(14, b'\x00')[:])
   } else {
     out.write_bytes(Bytes::make(52, b'\x00')[:])
   }
@@ -81,8 +92,16 @@ fn extended_record(
   v9 : Bool,
 ) -> Unit {
   let name = @utf8.encode(f.name)
-  let fmt = @utf8.encode(f.format.statement())
-  let inf = @utf8.encode(f.informat.statement())
+  let fmt = if f.format.statement() == "" {
+    b" "
+  } else {
+    @utf8.encode(f.format.statement())
+  }
+  let inf = if f.informat.statement() == "" {
+    b" "
+  } else {
+    @utf8.encode(f.informat.statement())
+  }
   put_word(out, index + 1)
   put_word(out, name.length())
   put_word(out, label.length())
@@ -138,7 +157,11 @@ fn Layout::header_bytes(self : Layout, rows : Int32) -> Bytes raise Fault {
   let ext : Array[(Int32, Bytes)] = []
   let mut long_format = false
   for i, f in s.fields {
-    let label = s.encoding.encode(f.label)
+    let label = if v8 && f.label == "" {
+      b" "
+    } else {
+      s.encoding.encode(f.label)
+    }
     write_descriptor(out, f, i, self.offsets[i], label, v8)
     if f.format.name.length() > 8 || f.informat.name.length() > 8 {
       long_format = true
