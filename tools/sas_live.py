@@ -1,0 +1,93 @@
+"""Local licensed SAS gate. --prepare creates inputs only and never records a pass."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+from oracle import ROOT, check, job, read, same
+
+LABEL='Unique reference from the regional warehouse dispatch register'
+VALUES=[[['Number',1001],['Missing','A'],['Text','East']],
+        [['Number',1002],['Number',1],['Text','Central']],
+        [['Number',1003],['Missing','_'],['Text','West']]]
+
+def check_file(path,modern):
+    # Require all fields, exact row order, and both distinct missing tags.
+    result=job('view',path,opts={'rows':3})
+    fields=result['schema']['fields']
+    check(result['schema']['version']==('V8' if modern else 'V5'),'wrong wire version')
+    expected=['SHIPMENT_ID','SHIPMENT_STATUS','DEPOT'] if modern else ['SHIPMENT','SHIPMEN1','DEPOT']
+    check([f['name'].upper() for f in fields]==expected,'unexpected column identity')
+    check([f['width'] for f in fields]==[8,8,32],'unexpected column width')
+    check([r['values'] for r in result['data']]==VALUES,'values or missing tags changed')
+    if modern:
+        check(fields[0]['label']==LABEL and fields[0]['format']['name'].upper()=='TWLONGFMT','long metadata lost')
+
+def prepare(folder):
+    for sub in ('modern','classic','source','scratch'):
+        (folder/sub).mkdir()
+    csv=folder/'input.csv'
+    csv.write_bytes(b'shipment_id,shipment_status,depot\r\n1001,.A,East\r\n1002,1,Central\r\n1003,._,West\r\n')
+    spec={'dataset':'TWTEST','columns':[
+        {'name':'shipment_id','kind':'numeric','label':LABEL,'format':'TWLONGFMT.'},
+        {'name':'shipment_status','kind':'numeric'},
+        {'name':'depot','kind':'character','width':32}]}
+    first=folder/'source.xpt'
+    legacy=folder/'to_sas_v5.xpt'
+    current=folder/'to_sas_v8.xpt'
+    job('import',csv,opts={'schema':spec},out=first)
+    job('migrate',first,out=legacy)
+    job('restore',legacy,dictionary=str(legacy)+'.json',out=current)
+    check(first.read_bytes()==current.read_bytes(),'source round trip')
+    check_file(current,True)
+    check_file(legacy,False)
+    check(read(current)[0].shape==read(legacy)[0].shape==(3,3),'external input shape')
+    shutil.copyfile(ROOT/'tools/sas_roundtrip.sas',folder/'run.sas')
+
+def verify_log(log):
+    for marker in ('TW_VERIFIED classic.twtest','TW_VERIFIED recent.twtest'):
+        check(re.search('^'+re.escape(marker)+r'\s*$',log,re.M|re.I),marker+' missing')
+    version=re.search(r'^TW_FINISHED\s+(\S+)',log,re.M)
+    check(version is not None,'missing SAS release')
+    check(not re.search(r'^\s*(ERROR|WARNING)(?:\s+\d+-\d+)?:',log,re.M|re.I),'SAS error or warning')
+    return version[1]
+
+def execute(folder,sas):
+    executable=shutil.which(sas)
+    if not executable:
+        raise SystemExit('NOT RUN: licensed SAS executable not found. Use --sas with its installed path.')
+    check(not any(c in str(folder) for c in '"&%'),'use a directory without SAS macro characters')
+    args=[executable,'-sysin',str(folder/'run.sas'),'-log',str(folder/'sas.log'),'-print',str(folder/'sas.lst'),
+          '-work',str(folder/'scratch'),'-nosplash','-noterminal']
+    env=dict(os.environ,TW_RUN=str(folder))
+    subprocess.run(args,cwd=folder,env=env,timeout=300,check=True)
+    version=verify_log((folder/'sas.log').read_text('utf8',errors='replace'))
+    import pyreadstat as rs
+    native=next(p for p in (folder/'source').iterdir() if p.name.lower()=='twtest.sas7bdat')
+    expected=rs.read_sas7bdat(str(native),disable_datetime_conversion=True)[0]
+    for modern in (False,True):
+        path=folder/('from_sas_v8.xpt' if modern else 'from_sas_v5.xpt')
+        check_file(path,modern)
+        result=read(path)[0]
+        same(result.set_axis(expected.columns,axis=1),expected)
+    (folder/'verified.json').write_text(json.dumps({'sas':version,'rows':3,'checked':['V5','LABELV9']}),'utf8')
+    print('SAS live two-way verification PASS',version)
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    choice=parser.add_mutually_exclusive_group()
+    choice.add_argument('--sas',default='sas',help='Local Base SAS executable')
+    choice.add_argument('--prepare',action='store_true',help='Check synthetic inputs only')
+    args=parser.parse_args()
+    (ROOT/'work').mkdir(exist_ok=True)
+    folder=Path(tempfile.mkdtemp(prefix='sas-run-',dir=ROOT/'work'))
+    print('Evidence directory:',folder,flush=True)
+    prepare(folder)
+    if args.prepare:
+        print('Inputs verified. SAS runtime NOT RUN.')
+    else:
+        execute(folder,args.sas)

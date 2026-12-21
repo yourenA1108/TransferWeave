@@ -43,6 +43,8 @@ if args.external or args.nhanes:
     opts=['--nhanes','--cache',cache] if args.nhanes else []
     script('oracle',*opts)
     script('corpus','--cache',cache/'additional')
+    script('sas_reference','--cache',cache)
+    script('sas_live','--prepare')
 for browser in args.browser:
     opts=['--cdc',cache/'DEMO_J.xpt'] if args.nhanes else []
     script('browser_test','--browser',browser.resolve(),*opts)

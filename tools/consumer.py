@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
         required = {'LICENSE','README.md','NOTICE.md','moon.mod','examples/input.csv','examples/import.json'}
         for base in ['src','tools','docs']:
             for path in (root/base).rglob('*'):
-                if path.suffix in {'.mbt','.mbti','.pkg','.md','.mjs','.js','.css','.html','.py'}:
+                if path.suffix in {'.mbt','.mbti','.pkg','.md','.mjs','.js','.css','.html','.py','.sas'}:
                     required.add(path.relative_to(root).as_posix())
         missing=required-set(members)
         if missing:
