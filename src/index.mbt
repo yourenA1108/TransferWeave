@@ -121,7 +121,16 @@ pub fn KeyIndex::lookup(
     value.check(field.kind)
     let raw = match value {
       Number(_) | Missing(_) => encode_number(value)
-      Text(s) => meta.encoding.encode(s)
+      Text(s) => {
+        require(!s.has_suffix(" "), "key", "lookup key has trailing spaces")
+        let data = meta.encoding.encode(s)
+        require(
+          data.length() <= field.width,
+          "key",
+          "lookup key exceeds stored width",
+        )
+        data
+      }
     }
     key_piece(out, field.kind, raw[:], meta.encoding)
   }

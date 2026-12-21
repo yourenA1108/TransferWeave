@@ -303,6 +303,7 @@ pub fn parse_numeric(
     "numeric",
     "overflow or underflow",
   )
+  check_decimal_identity(text, x)
   ignore(encode_number(Number(x)))
   Number(x)
 }

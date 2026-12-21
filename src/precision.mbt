@@ -40,16 +40,37 @@ fn decimal_parts(raw : String) -> (String, Int32) raise Fault {
 }
 
 ///|
-/// Reject numeric option text that would silently refer to a different
-/// decimal key. Equivalence is by the shortest binary64 round-trip string.
+/// For magnitudes >= 2^53, binary64's shortest representation can be a
+/// decimal integer *different* from the one actually stored. Derive the
+/// exact integer from the significand and exponent before accepting an ID.
+fn stable_decimal(x : Double) -> String {
+  if x.abs() < 9007199254740992.0 || x.is_inf() || x.is_nan() {
+    return x.to_string()
+  }
+  let bits = x.abs().reinterpret_as_int64()
+  let e = (bits >> 52).to_int() - 1023
+  let m = (bits & 0x000fffffffffffffL) | 0x0010000000000000L
+  let integer = @bigint.BigInt::from_int64(m) << (e - 52)
+  let sign = if x < 0.0 { "-" } else { "" }
+  sign + integer.to_string()
+}
+
+///|
+/// Fractional values use the shortest round-trip spelling, with decimal
+/// point placement, redundant zeros and scientific notation normalized.
+fn check_decimal_identity(raw : String, x : Double) -> Unit raise Fault {
+  require(
+    decimal_parts(raw) == decimal_parts(stable_decimal(x)),
+    "precision",
+    "literal changes on binary64 conversion; use a character field to preserve exact digits",
+  )
+}
+
+///|
 fn literal_number(v : Json) -> Double raise Fault {
   let x = as_double(v, "literal")
   if v is Number(_, repr=Some(raw)) {
-    require(
-      decimal_parts(raw) == decimal_parts(x.to_string()),
-      "precision",
-      "literal \{raw} changes when decoded; use character keys for long identifiers",
-    )
+    check_decimal_identity(raw, x)
   }
   x
 }

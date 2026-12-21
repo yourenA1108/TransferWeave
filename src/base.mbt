@@ -240,7 +240,7 @@ pub fn Encoding::encode(self : Encoding, s : String) -> Bytes raise Fault {
 ///|
 pub fn Value::render(self : Value) -> String {
   match self {
-    Number(x) => x.to_string()
+    Number(x) => stable_decimal(x)
     Missing('.') => "."
     Missing(c) => ".\{c}"
     Text(s) => s

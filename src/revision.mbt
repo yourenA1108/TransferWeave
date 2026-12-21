@@ -108,6 +108,35 @@ fn Planner::add_row(self : Planner, values : Array[Value]) -> Unit raise Fault {
 }
 
 ///|
+/// Check the stored bytes when a rounded value would otherwise authorize
+/// updating or deleting a different IBM fraction. Signed zero is equivalent.
+fn Observation::expect(
+  self : Observation,
+  id : Int32,
+  expected : Value,
+  index : Int32,
+) -> Unit raise Fault {
+  let field = self.plan_.meta.fields[id]
+  let at = self.pos + self.plan_.offsets[id]
+  let value = self.get(id)
+  require(
+    value == expected,
+    "precondition",
+    "old value differs at row \{index}, column \{field.name}",
+    at~,
+  )
+  if value is Number(x) && x != 0.0 {
+    let encoded = encode_number(value, width=field.width)
+    require(
+      self.cell(id).equal_to_bytes(encoded),
+      "precondition",
+      "rounded old value at row \{index}, column \{field.name} cannot authorize a change",
+      at~,
+    )
+  }
+}
+
+///|
 fn Planner::remove_row(
   self : Planner,
   keys : Array[Value],
@@ -125,11 +154,7 @@ fn Planner::remove_row(
   )
   let row : Observation = { plan_: l, raw: raw[:], pos: t.position(i), }
   for j, value in expected {
-    require(
-      value == row.get(j),
-      "precondition",
-      "old value differs at row \{i}, column \{l.meta.fields[j].name}",
-    )
+    row.expect(j, value, i)
   }
   self.operations[i] = Delete(raw)
   self.deletions += 1
@@ -153,11 +178,7 @@ fn Planner::update_row(
     require(!self.key_set.contains(j), "key", "key edits are not allowed")
     require(!seen.contains(j), "revision", "repeated edit for \{item.column}")
     seen[j] = true
-    require(
-      row.get(j) == item.expected,
-      "precondition",
-      "old value differs at row \{i}, column \{item.column}",
-    )
+    row.expect(j, item.expected, i)
     require(
       item.replacement != item.expected,
       "revision",
