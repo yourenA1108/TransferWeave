@@ -49,6 +49,13 @@ fn check() -> Unit raise @x.Fault {
   if r.count(@x.query(filter=IsMissing("identifier")))!=1 {abort("tag lost")}
   if @x.open_table(@x.append([t,r])).rows!=4 {abort("append")}
   if r.value(0,"description")!=Text("warehouse"){abort("text")}
+  let a=@x.encode(@x.schema("Precision",[@x.numeric("k")]),[[Number(15.0)],[Number(15.0)]])
+  let start=@x.inspect_source(@x.Source::bytes(a)).start
+  let changed=Bytes::makei(a.length(), i => if i==start+15 { b'\x01' } else { a[i] })
+  let u=@x.open_table(changed)
+  if u.count(@x.query(filter=Check("k",Greater,Number(15.0))))!=1 {abort("lost precision in filter")}
+  if @x.compare(@x.open_table(a),u).rounded_differences!=1 {abort("hidden change")}
+  if u.profile(@x.query(),options=@x.profile_options(group_by=["k"])).groups.length()!=2 {abort("group collapse")}
   println("consumer PASS")
 }
 fn main {check() catch {e=>abort(e.description())}}

@@ -209,6 +209,7 @@ pub(all) struct Difference {
   right_only : Int32
   moved_rows : Int32
   different_values : Int32
+  rounded_differences : Int32
   different_bytes : Int32
   within_tolerance : Int32
   samples : Array[CellDifference]
@@ -271,11 +272,13 @@ pub fn Format::statement(Self) -> String
 
 pub(all) struct Frequency {
   value : Value
+  rounded_hex : String?
   count : Int32
 } derive(Eq, ToJson, @debug.Debug)
 
 pub(all) struct GroupProfile {
   keys : Array[Value]
+  rounded_key_hex : Map[String, String]
   rows : Int32
   fields : Array[FieldProfile]
 } derive(Eq, ToJson, @debug.Debug)
@@ -359,6 +362,7 @@ pub(all) struct NumericSummary {
   zero_count : Int32
   negative_count : Int32
   integral_count : Int32
+  exact_integral_count : Int32
   inexact_binary64 : Int32
 } derive(Eq, ToJson, @debug.Debug)
 
@@ -607,10 +611,11 @@ pub(all) enum Value {
   Number(Double)
   Missing(Char)
   Text(String)
-} derive(Eq, ToJson, @debug.Debug)
+} derive(Eq, @debug.Debug)
 pub fn Value::is_missing(Self) -> Bool
 pub fn Value::matches(Self, Relation, Self) -> Bool raise Fault
 pub fn Value::render(Self) -> String
+pub impl ToJson for Value
 
 pub(all) enum Version {
   V5

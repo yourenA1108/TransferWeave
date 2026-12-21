@@ -112,6 +112,72 @@ def independent(d):
     np.testing.assert_array_equal(actual,read(numbers)[0].values)
     print('ReadStat numeric matrix: 5125/5125 cells equal including NaN positions')
 
+def exact_order(d):
+    from fractions import Fraction
+    from collections import Counter
+    # Independent IBM hexadecimal rational conversion. Vary the three
+    # potentially discarded low bits, midpoint parity and exponent limits.
+    def number(b):
+        sign=-1 if b[0]&128 else 1
+        coefficient=int.from_bytes(b[1:],'big')
+        return sign*coefficient*Fraction(16)**((b[0]&127)-64-14)
+    pairs=[]
+    for sign in (0,128):
+        for exponent in (0,64,65,77,78,127):
+            for hi in (0x10,0x20,0x40,0xf0):
+                for low in range(16):
+                    a=bytes([sign+exponent,hi])+bytes(5)+bytes([low])
+                    b=a[:-1]+bytes([8])
+                    pairs.append((a,b))
+    for sign in (0,128):
+        pairs.append((bytes([sign+65])+b'\xff'*7,bytes([sign+66,16])+bytes(6)))
+    raw=d/'ties.csv'
+    raw.write_bytes(b'id,x,y\n'+b''.join(f'{i},0,0\n'.encode() for i in range(len(pairs))))
+    path=d/'ties.xpt'
+    spec={'schema':{'dataset':'T','columns':[{'name':name,'kind':'numeric'} for name in ['id','x','y']]}}
+    job('import',raw,opts=spec,out=path)
+    wire=bytearray(path.read_bytes())
+    offset=wire.index(b'HEADER RECORD*******OBSV8')+80
+    values=[]
+    for i,(a,b) in enumerate(pairs):
+        wire[offset+i*24+8:offset+(i+1)*24]=a+b
+        values.append((number(a),number(b)))
+    path.write_bytes(wire)
+    for expr,rule in [
+        (['fields','x','lt','y'],lambda x,y:x<y),
+        (['fields','x','gt','y'],lambda x,y:x>y),
+        (['fields','x','eq','y'],lambda x,y:x==y),
+        (['between','x',-15,15],lambda x,y:-15<=x<=15),
+        (['in','x',[-15,15,16,-16]],lambda x,y:x in (-15,15,16,-16)),
+        (['ge','x',15],lambda x,y:x>=15),
+        (['lt','x',-15],lambda x,y:x<(-15))
+    ]:
+        expected=[i for i,(x,y) in enumerate(values) if rule(x,y)]
+        for op in ('view','sparse'):
+            rows=job(op,path,opts={'where':expr,'columns':['id']})['data']
+            check([r['index'] for r in rows]==expected,(op,expr))
+    counts=Counter(x for x,y in values)
+    report=job('profile',path,opts={'columns':['x'],'max_categories':1000})['groups'][0]['fields'][0]
+    check(report['numbers']['exact_integral_count']==sum(x.denominator==1 for x,y in values),'integral values')
+    check(report['numbers']['inexact_binary64']==sum(Fraction(float(x))!=x for x,y in values),'rounded cells')
+    def key(v,h):
+        return number(bytes.fromhex(h)) if h else Fraction(v[1])
+    cats=report['categories']
+    check(len(cats)==len(counts) and {key(c['value'],c.get('rounded_hex')):c['count'] for c in cats}==counts,'categories')
+    groups=job('profile',path,opts={'columns':['id'],'group_by':['x']})['groups']
+    check(len(groups)==len(counts) and {key(g['keys'][0],g['rounded_key_hex'].get('x')):g['rows'] for g in groups}==counts,'groups')
+    print('IBM Fraction oracle:',len(pairs),'pairs, 7 predicates x dense/sparse, categories, groups and exact integer counts PASS')
+    large=[1000000000000000128,-1000000000000000128,9007199254740994]
+    raw.write_text('id,x,y\n'+''.join(f'{n},1,2\n' for n in large),'ascii')
+    f=d/'large.xpt'
+    job('import',raw,opts=spec,out=f)
+    for op in ('view','sparse'):
+        result=[row['values'][0][1] for row in job(op,f)['data']]
+        check(all(type(n) is int for n in result) and result==large,'JSON integer identity')
+    for n in large:
+        check(job('lookup',f,opts={'keys':['id'],'values':[n]})['values'][0][1]==n,'ID lookup')
+    print('CLI large integer tokens preserved in view, sparse and lookup')
+
 def rejection_cases(d):
     schema={'schema':{'dataset':'T','columns':[{'name':'id','kind':'numeric'},
                                                {'name':'price','kind':'numeric'}]}}
@@ -272,6 +338,7 @@ if __name__=='__main__':
         d=Path(tmp)
         independent(d)
         rejection_cases(d)
+        exact_order(d)
         workflows(d)
         if args.nhanes:
             args.cache.mkdir(parents=True,exist_ok=True)

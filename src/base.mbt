@@ -76,7 +76,20 @@ pub(all) enum Value {
   Number(Double)
   Missing(Char)
   Text(String)
-} derive(Eq, ToJson, @debug.Debug)
+} derive(Eq, @debug.Debug)
+
+///|
+/// Preserve the exact integer text for representable binary64 integers.
+/// Ordinary JSON number formatting may print a shorter, neighbouring ID.
+pub impl ToJson for Value with fn to_json(self) {
+  match self {
+    Number(n) if n.abs() >= 9007199254740992.0 && !n.is_inf() =>
+      Json::array(["Number", Json::number(n, repr=stable_decimal(n))])
+    Number(n) => Json::array(["Number", Json(n)])
+    Missing(c) => Json::array(["Missing", Json(c)])
+    Text(s) => Json::array(["Text", Json(s)])
+  }
+}
 
 ///|
 fn valid_code(c : Int32) -> Bool {

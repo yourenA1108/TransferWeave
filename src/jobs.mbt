@@ -139,17 +139,34 @@ fn query_job(
     }
     "view" => {
       let cap = p.size("maximum", 1000)
+      let detail = p.flag("wire_detail")
       require(cap <= 10000, "limit", "at most 10000 view rows")
       p.done()
       let data = []
       let mut remaining = 16777216
-      let stats = t.scan(q, (i, values) => {
+      let plan = t.prepare(q)
+      let stats = plan.walk((i, row) => {
         require(
           data.length() < cap,
           "limit",
           "set limit or use csv for large outputs",
         )
-        let item : Json = { "index": Json(i), "values": Json(values) }
+        let values = plan.ids.map(id => row.get(id))
+        let item : Json = if detail {
+          let rounded : Map[String, String] = Map([])
+          for j, id in plan.ids {
+            if rounded_hex(values[j], row.cell(id)) is Some(hex) {
+              rounded[selected.fields[j].name] = hex
+            }
+          }
+          {
+            "index": Json(i),
+            "values": Json(values),
+            "rounded_hex": Json(rounded),
+          }
+        } else {
+          { "index": Json(i), "values": Json(values) }
+        }
         let size = item.stringify().length()
         require(size <= remaining, "limit", "view exceeds 16 Mi UTF-16 units")
         remaining -= size

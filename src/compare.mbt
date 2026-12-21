@@ -40,6 +40,7 @@ pub(all) struct Difference {
   right_only : Int32
   moved_rows : Int32
   different_values : Int32
+  rounded_differences : Int32
   different_bytes : Int32
   within_tolerance : Int32
   samples : Array[CellDifference]
@@ -55,6 +56,7 @@ pub fn Difference::identical(self : Difference) -> Bool {
   self.moved_rows == 0 &&
   self.different_bytes == 0 &&
   self.different_values == 0 &&
+  self.rounded_differences == 0 &&
   self.within_tolerance == 0
 }
 
@@ -211,6 +213,7 @@ priv struct Counter {
   mut moved : Int32
   mut different : Int32
   mut raw : Int32
+  mut rounded : Int32
   mut tolerated : Int32
 }
 
@@ -263,6 +266,9 @@ fn Counter::pair(
       if same {
         continue
       }
+      if compare_tied_cells(x, a.cell(u), b.cell(v)) != 0 {
+        self.rounded += 1
+      }
       "representation"
     } else if self.options.near(x, y) {
       self.tolerated += 1
@@ -296,6 +302,7 @@ fn Counter::finish(self : Counter) -> Difference {
     moved_rows: self.moved,
     different_values: self.different,
     different_bytes: self.raw,
+    rounded_differences: self.rounded,
     within_tolerance: self.tolerated,
     samples: self.samples,
   }
@@ -338,6 +345,7 @@ pub fn compare(
     moved: 0,
     different: 0,
     raw: 0,
+    rounded: 0,
     tolerated: 0,
   }
   if options.keys.is_empty() {

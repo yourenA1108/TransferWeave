@@ -9,6 +9,7 @@ pub(all) struct NumericSummary {
   zero_count : Int32
   negative_count : Int32
   integral_count : Int32
+  exact_integral_count : Int32
   inexact_binary64 : Int32
 } derive(ToJson, Eq, @debug.Debug)
 
@@ -25,6 +26,7 @@ pub(all) struct TextSummary {
 ///|
 pub(all) struct Frequency {
   value : Value
+  rounded_hex : String?
   count : Int32
 } derive(ToJson, Eq, @debug.Debug)
 
@@ -44,6 +46,7 @@ pub(all) struct FieldProfile {
 ///|
 pub(all) struct GroupProfile {
   keys : Array[Value]
+  rounded_key_hex : Map[String, String]
   rows : Int32
   fields : Array[FieldProfile]
 } derive(ToJson, Eq, @debug.Debug)
@@ -90,6 +93,7 @@ priv struct Moments {
   mut zeros : Int32
   mut negatives : Int32
   mut integers : Int32
+  mut exact_integers : Int32
   mut rounded : Int32
 }
 
@@ -103,6 +107,7 @@ fn Moments::new() -> Moments {
     zeros: 0,
     negatives: 0,
     integers: 0,
+    exact_integers: 0,
     rounded: 0,
   }
 }
@@ -123,27 +128,24 @@ fn Moments::add(self : Moments, n : Int32, x : Double, raw : BytesView) -> Unit 
   }
   let bits = x.abs().reinterpret_as_int64()
   let power = (bits >> 52).to_int() - 1023
-  if x == 0.0 || power >= 52 || (power >= 0 && bits << (12 + power) == 0L) {
+  let integral = x == 0.0 ||
+    power >= 52 ||
+    (power >= 0 && bits << (12 + power) == 0L)
+  if integral {
     self.integers += 1
   }
   let delta = x - self.mean
   self.mean += delta / n.to_double()
   self.m2 += delta * (x - self.mean)
-  // Only 8-byte IBM fractions can require more than 53 significant bits.
-  if raw.length() == 8 {
-    let hi = raw[1].to_int()
-    let mask = if hi >= 128 {
-      7
-    } else if hi >= 64 {
-      3
-    } else if hi >= 32 {
-      1
-    } else {
-      0
+  // An inexact 8-byte value has nonzero bits in its last nibble.
+  // Its exact fractional part vanishes only for a nonnegative scale.
+  if rounding_direction(raw) != 0 {
+    self.rounded += 1
+    if (raw[0].to_int() & 127) >= 64 + 14 {
+      self.exact_integers += 1
     }
-    if (raw[7].to_int() & mask) != 0 {
-      self.rounded += 1
-    }
+  } else if integral {
+    self.exact_integers += 1
   }
 }
 
@@ -162,6 +164,7 @@ fn Moments::summary(self : Moments, n : Int32) -> NumericSummary {
     zero_count: self.zeros,
     negative_count: self.negatives,
     integral_count: self.integers,
+    exact_integral_count: self.exact_integers,
     inexact_binary64: self.rounded,
   }
 }
@@ -287,13 +290,18 @@ fn Tally::new(f : Field) -> Tally {
 fn Tally::categorize(
   self : Tally,
   value : Value,
+  raw : BytesView,
   cap : Int32,
   budget : StorageBudget,
 ) -> Unit raise Fault {
   if cap == 0 || self.overflow {
     return
   }
-  let key = Json(value).stringify()
+  let wire = rounded_hex(value, raw)
+  let key = match wire {
+    None => Json(value).stringify()
+    Some(hex) => "IBM:" + hex
+  }
   match self.frequencies.get(key) {
     Some(old) => self.frequencies[key] = { ..old, count: old.count + 1, }
     None => {
@@ -304,10 +312,10 @@ fn Tally::categorize(
         self.frequencies.clear()
         return
       }
-      let size = key.length() * 2
+      let size = key.length() * 2 + (if wire == None { 0 } else { 32 })
       budget.charge(1, size)
       self.retained += size
-      self.frequencies[key] = { value, count: 1, }
+      self.frequencies[key] = { value, count: 1, rounded_hex: wire, }
     }
   }
 }
@@ -331,7 +339,7 @@ fn Tally::add(
     return
   }
   self.present += 1
-  self.categorize(value, cap, budget)
+  self.categorize(value, raw, cap, budget)
   let required = match value {
     Number(x) => {
       self.moments.add(self.present, x, raw)
@@ -385,6 +393,7 @@ fn Tally::finish(self : Tally, cap : Int32) -> FieldProfile {
 ///|
 priv struct Bucket {
   keys : Array[Value]
+  rounded_key_hex : Map[String, String]
   fields : Array[Tally]
   mut rows : Int32
 }
@@ -392,18 +401,25 @@ priv struct Bucket {
 ///|
 fn Bucket::new(
   keys : Array[Value],
+  rounded_key_hex : Map[String, String],
   selected : Schema,
   budget : StorageBudget,
   bytes : Int32,
 ) -> Bucket raise Fault {
   budget.charge(selected.fields.length() + keys.length(), bytes)
-  { keys, fields: selected.fields.map(f => Tally::new(f)), rows: 0, }
+  {
+    keys,
+    rounded_key_hex,
+    fields: selected.fields.map(f => Tally::new(f)),
+    rows: 0,
+  }
 }
 
 ///|
 fn Bucket::finish(self : Bucket, cap : Int32) -> GroupProfile {
   {
     keys: self.keys,
+    rounded_key_hex: self.rounded_key_hex,
     rows: self.rows,
     fields: self.fields.map(t => t.finish(cap)),
   }
@@ -444,18 +460,40 @@ pub fn Table::profile(
   let buckets : Array[Bucket] = []
   let index : Map[String, Int32] = Map([])
   if ids.is_empty() {
-    buckets.push(Bucket::new([], plan.output, budget, 0))
+    buckets.push(Bucket::new([], Map([]), plan.output, budget, 0))
     index[""] = 0
   }
   let scan = plan.walk((_, row) => {
     let keys = ids.map(i => row.get(i))
-    let key = if keys.is_empty() { "" } else { Json(keys).stringify() }
+    let rounded : Map[String, String] = Map([])
+    let mut extra = 0
+    for j, id in ids {
+      if rounded_hex(keys[j], row.cell(id)) is Some(hex) {
+        rounded[grouping[j]] = hex
+        extra += hex.length() * 2
+      }
+    }
+    let key = if keys.is_empty() {
+      ""
+    } else if extra == 0 {
+      Json(keys).stringify()
+    } else {
+      Json(keys).stringify() + Json(rounded).stringify()
+    }
     let k = match index.get(key) {
       Some(k) => k
       None => {
         let k = buckets.length()
         require(k < options.max_groups, "profile-limit", "too many groups")
-        buckets.push(Bucket::new(keys, plan.output, budget, key.length() * 2))
+        buckets.push(
+          Bucket::new(
+            keys,
+            rounded,
+            plan.output,
+            budget,
+            key.length() * 2 + extra,
+          ),
+        )
         index[key] = k
         k
       }

@@ -82,7 +82,10 @@ try {
     }
     const response=JSON.parse(run(request,inputs.length,dictionary,Boolean(dict)))
     if (!response.ok) throw Error(response.error)
-    const result=JSON.stringify(response.result)
+    // JSON.stringify alone can shorten an exact large integer to its neighbour.
+    // Preserve the mathematical integer represented by the JS number.
+    const result=JSON.stringify(response.result,(_key,v)=>
+      Number.isInteger(v) && !Number.isSafeInteger(v) ? JSON.rawJSON(BigInt(v).toString()) : v)
     if (side) write(side,Buffer.from(result+'\n'))
     for (const f of staged) {
       fs.fsyncSync(f.fd)

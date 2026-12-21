@@ -1,5 +1,6 @@
 ///|
-/// Comparisons operate on decoded values. Missing numbers are ordered
+/// Stored numeric comparisons break binary64 ties using the source bytes.
+/// Standalone Value comparisons have no wire data. Missing numbers are ordered
 /// ._ < . < .A < ... < .Z < finite numbers, as in SAS.
 pub(all) enum Relation {
   Equal
@@ -78,8 +79,12 @@ pub fn Value::matches(
   }
   self.check(kind)
   other.check(kind)
-  let cmp = order(self, other)
-  match relation {
+  relation.accepts(order(self, other))
+}
+
+///|
+fn Relation::accepts(self : Relation, cmp : Int32) -> Bool {
+  match self {
     Equal => cmp == 0
     NotEqual => cmp != 0
     Less => cmp < 0
@@ -205,12 +210,16 @@ fn Observation::get(self : Observation, i : Int32) -> Value raise Fault {
 fn Observation::matches(self : Observation, c : Condition) -> Bool raise Fault {
   match c {
     Pass => true
-    Literal(i, op, x) => self.get(i).matches(op, x)
+    Literal(i, op, x) => op.accepts(self.literal_order(i, self.get(i), x))
     InRange(i, a, b) => {
       let v = self.get(i)
-      order(v, a) >= 0 && order(v, b) <= 0
+      self.literal_order(i, v, a) >= 0 && self.literal_order(i, v, b) <= 0
     }
-    Choices(i, xs) => xs.contains(self.get(i))
+    Choices(i, xs) => {
+      let value = self.get(i)
+      xs.contains(value) &&
+      (!(value is Number(_)) || rounding_direction(self.cell(i)) == 0)
+    }
     Empty(i) => self.get(i).is_missing()
     Prefix(i, s) =>
       match self.get(i) {
@@ -222,7 +231,17 @@ fn Observation::matches(self : Observation, c : Condition) -> Bool raise Fault {
         Text(t) => t.contains(s[:])
         _ => false
       }
-    Pair(i, op, j) => self.get(i).matches(op, self.get(j))
+    Pair(i, op, j) => {
+      let left = self.get(i)
+      let cmp = order(left, self.get(j))
+      op.accepts(
+        if cmp == 0 {
+          compare_tied_cells(left, self.cell(i), self.cell(j))
+        } else {
+          cmp
+        },
+      )
+    }
     Invert(child) => !self.matches(child)
     Either(children) => {
       for child in children {
