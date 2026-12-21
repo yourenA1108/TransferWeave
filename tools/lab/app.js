@@ -168,13 +168,16 @@ function show(i) {
   }
   el('cols').replaceChildren(head)
   el('body').replaceChildren()
-  data.forEach(({index,values},r)=>{
+  data.forEach(({index,values,rounded_hex},r)=>{
     const tr=node('tr')
     tr.append(node('td',index+1))
     values.forEach((v,j)=>{
       const td=node('td')
-      const button=node('button',display(v),'value'+(v[0]==='Missing'?' missing':''))
-      button.setAttribute('aria-label','第 '+(r+1)+' 行 '+schema.fields[j].name+' '+display(v))
+      const rounded=Object.hasOwn(rounded_hex,schema.fields[j].name)
+      const text=(rounded?'≈ ':'')+display(v)
+      const button=node('button',text,'value'+(v[0]==='Missing'?' missing':''))
+      button.setAttribute('aria-label','第 '+(r+1)+' 行 '+schema.fields[j].name+' '+text)
+      if (rounded) button.title='此值无法精确表示为双精度数，点击查看原始字节。'
       const groups=manifest.dictionary.groups
       const field=i===1 && groups ? groups.findIndex(g=>j>=g.first && j<g.first+g.count):j
       button.dataset.field=field
@@ -213,7 +216,8 @@ function highlight() {
     cut ||= width>16
   })
   const v=model.stages[0].data[row].values[column]
-  el('explain').textContent=(count>1?'V5 是带长度前缀的承载列，已拼接恢复。':v[0]==='Missing'?display(v)+' 是 SAS 缺失标记，首字节保留缺失类别。':f.kind==='Numeric'?'IBM 十六进制浮点数按原始字节传递。':'定长文本按字节存储，末尾用空格填充。')+(cut?'长字段仅显示前 16 字节。':'')+'偏移从 0 开始。'
+  const rounded=Object.hasOwn(model.stages[0].data[row].rounded_hex,f.name)
+  el('explain').textContent=rounded?'≈ 表示双精度预览有舍入。筛选和往返核对仍区分 IBM 数值低位。':(count>1?'V5 是带长度前缀的承载列，已拼接恢复。':v[0]==='Missing'?display(v)+' 是 SAS 缺失标记，首字节保留缺失类别。':f.kind==='Numeric'?'IBM 十六进制浮点数按原始字节传递。':'定长文本按字节存储，末尾用空格填充。')+(cut?'长字段仅显示前 16 字节。':'')+'偏移从 0 开始。'
 }
 tabs.forEach((b,i)=>b.onclick=()=>show(i))
 el('reset').click()

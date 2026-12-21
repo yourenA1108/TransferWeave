@@ -100,6 +100,17 @@ def test(browser, folder):
     upload(broken,side,error='file CRC differs')
     upload(now)
     require(at('#kind').inner_text()=='本地 V8','local V8')
+    drift=bytearray(now.read_bytes())
+    drift[drift.index(b'HEADER RECORD*******OBSV8')+80+7]=1
+    drifted=folder/'rounded.xpt'
+    drifted.write_bytes(drift)
+    upload(drifted)
+    first=at('#body button').first
+    require(first.inner_text()=='≈ 1001','rounding indicator')
+    first.click()
+    require('舍入' in at('#explain').inner_text(),'rounding explanation')
+    diff=cli('compare',now,drifted)['report']
+    require(diff['rounded_differences']==1 and diff['different_bytes']==1,'hidden difference')
     narrow=fixture(folder,8)
     v5=folder/'narrow.xpt'
     cli('migrate',narrow,out=v5)
@@ -113,7 +124,7 @@ def test(browser, folder):
     manifest=download(2,'wide.json')
     upload(segmented,manifest)
     require(download(3,'wide-back.xpt').read_bytes()==wide.read_bytes(),'reassembled text')
-    print('Offline downloads + Node restore, V8 / V5, paired CRC refusal, row hint, segmented UTF-8 PASS')
+    print('Rounding indicator, offline downloads + Node restore, V8 / V5, paired CRC refusal, row hint, segmented UTF-8 PASS')
     if args.cdc:
         upload(args.cdc)
         require('9,254 行' in at('#checked').inner_text() and '425,684' in at('#checked').inner_text(),'CDC')

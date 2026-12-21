@@ -76,7 +76,7 @@ function evaluate({raw, sample, encoding, rows, pair}) {
     const opts = i === 0 ? spec : fresh
     const {schema,start} = call({op:'inspect',...opts},[file]).value
     const columns = schema.fields.slice(0,32).map(f=>f.name)
-    const {data} = call({op:'view',...opts,columns,limit:8},[file]).value
+    const {data} = call({op:'view',...opts,columns,limit:8,wire_detail:true},[file]).value
     return {file,start,schema,data}
   })
   return {mode,encoding:spec.encoding,stages,manifest,report:comparison.report}
