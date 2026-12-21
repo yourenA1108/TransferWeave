@@ -56,7 +56,7 @@ fn select_pending(bytes : Bytes) -> Bytes raise @x.Fault {
 
 ## 可复现验证
 
-- `python tools/recheck.py` 逐个执行三个后端的严格检查、构建、测试、示例，检查接口差异、运行压力实验、构建离线页和本地包，再运行隔离下游。需要 Python、MoonBit 与 Node，无需安装 Python 第三方包。源码 ZIP 解压后也可运行。
+- `python tools/recheck.py` 逐个执行三个后端的严格检查、构建、测试、示例，检查接口差异、运行压力实验、构建离线页和本地包，再运行隔离下游。需要 Python、MoonBit 与 Node，无需安装 Python 第三方包。源码 ZIP 请解压到独立目录。主工具链在上级 Git 仓库忽略的目录中可能生成空包，复验脚本会检查并拒绝空包、漏文件或内容不符的包。
 - `node tools/stress.mjs` 比较普通与稀疏读取的实际字节数，运行 2,500 次确定性变异。
 - `python tools/lines.py` 分文件统计 MoonBit 实现。统计排除测试、示例、空行、注释、接口文件及嵌入的 JS 表达式。
 - Python 3.13 的独立验证环境安装 `python -m pip install -r requirements-dev.txt`，执行 `python tools/oracle.py`。增加 `--nhanes` 会按需下载两份 CDC 公共数据到 work 并核对摘要。请先阅读 [数据使用说明](NOTICE.md)。

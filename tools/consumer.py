@@ -14,14 +14,26 @@ with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
     app.mkdir()
     with zipfile.ZipFile(archive) as z:
         members=z.namelist()
-        if not {'LICENSE','README.md','moon.mod','src/pkg.generated.mbti'}<=set(members):
-            raise ValueError('incomplete archive')
+        if not members:
+            raise ValueError('empty moon package: extract the source outside a parent Git ignored directory')
+        required = {'LICENSE','README.md','NOTICE.md','moon.mod','examples/input.csv','examples/import.json'}
+        for base in ['src','tools','docs']:
+            for path in (root/base).rglob('*'):
+                if path.suffix in {'.mbt','.mbti','.pkg','.md','.mjs','.js','.css','.html','.py'}:
+                    required.add(path.relative_to(root).as_posix())
+        missing=required-set(members)
+        if missing:
+            raise ValueError('incomplete archive: '+str(sorted(missing)))
+        if len(members)!=len(set(members)):
+            raise ValueError('duplicate file in package')
+        for n in members:
+            file=(root/n).resolve()
+            if not file.is_relative_to(root) or not file.is_file() or file.read_bytes()!=z.read(n):
+                raise ValueError('package differs from current source: '+n)
         if any(n.startswith(('work/','_build/','.git/')) or n.endswith(('.xpt','.zip','.exe')) for n in members):
             raise ValueError('unexpected packaged data')
         print(archive.name,len(members),'members',flush=True)
         z.extractall(lib)
-    if (lib/'moon.mod').read_text('utf8') != manifest:
-        raise ValueError('wrong package identity')
     (Path(tmp)/'moon.work').write_text('members = ["consumer", "dependency"]\n','utf8')
     (app/'moon.mod').write_text('name = "check/downstream"\nversion = "0.1.0"\nimport { "'+name+'@'+version+'" }\n','utf8')
     (app/'moon.pkg').write_text('import { "'+name+'" @x }\noptions(is_main: true)\n','utf8')

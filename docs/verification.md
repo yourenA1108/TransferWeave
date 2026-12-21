@@ -2,7 +2,7 @@
 
 ## 结论
 
-本地 0.2.0 的工程基线为 `fc724f4309b5beac2c7c23d581cd28c5e2161c7d`。2026-12-21 在 Windows x64 用 git clone --no-local 创建全新副本，检查工作树为空，再运行以下命令。可追踪输出保存在 [clean-0.2.0.txt](clean-0.2.0.txt)，旧版本存档见 [0.1.0](clean-run.txt)，已替换本机用户路径并节选长 JSON。后续证据归档提交只增加说明、日志及验收记录。以最终交接目录中的复验日志为准。
+本地 0.2.0 的工程基线为 `fc724f4309b5beac2c7c23d581cd28c5e2161c7d`。2026-12-21 在 Windows x64 用 git clone --no-local 创建全新副本，检查工作树为空，再运行以下命令。可追踪输出保存在 [clean-0.2.0.txt](clean-0.2.0.txt)，旧版本存档见 [0.1.0](clean-run.txt)，已替换本机用户路径并节选长 JSON。后续归档还加强了打包检查，未变更 MoonBit 实现。以最终交接目录中的复验日志为准。
 
 主环境是 moon 0.1.20261021、moonc 0.10.17+093cb8f9c、Node 24.24.0、Python 3.13.7。测试依赖固定在 requirements-dev.txt。仓库只对当时工具链的 implicit_impl_as_method 迁移警告作配置。格式检查、接口差异和其余严格警告均纳入复验。
 
@@ -53,6 +53,7 @@ python tools/build_lab.py
 
 ## 尚未验证或已知限制
 
+- 在本机 0.10.17 环境把源码 ZIP 解压到外层 Git 仓库忽略的 work 下时，moon package 返回成功但 ZIP 为零条目。相同 ZIP 在普通目录解压后可完整打包。consumer.py 要求关键文件齐全并与当前源码内容相同。不要在上级仓库忽略的目录中解压复验。交接快照的展开工程使用独立本地克隆，源码 ZIP 不含 Git。
 - 独立候选工具链 1.0.0-rc2+ca74ebe6d 可跑 JS 和 Wasm GC 的非严格测试，旧 derive、Buffer 和 JSON API 有弃用警告；该版严格模式未通过，CI 固定主版本。Windows Native 缺 MSVC 与 Windows SDK，无法构建。项目不承诺该后端。
 - 本地复跑可复用有固定摘要的两份公共输入和现成的 Python 环境。全新机器下载取决于 CDC、PyPI、GitHub 和工具链服务可用性。未运行 GitHub 托管 CI，未测试商业 SAS、真实外部 V8 用户环境或 Mooncakes 安装。
 - 本期正式截止时间、身份和公开仓库待核。未获批的技术目标未被当作官方承诺。
