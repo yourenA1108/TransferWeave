@@ -14,12 +14,13 @@ HAVEN = 'tidyverse/haven/464867bb038fe05016ad9adc93cb432aada30337/tests/testthat
 XPORT = 'selik/xport/be3413cd13d07ecda2aed1e1143bc150028211ab/test/'
 SAS_R = 'cran/SASxport/667c25136fbf5eb4e0cb99fc534d457330f744d2/tests/'
 # The final column is an explicit, independently checked row count.
-# None denotes a multi-member library which the single-table API must refuse.
+# None denotes a multi-member library; 0 denotes a zero-column member.
 CASES = [
     (PYRS, 'dates_xpt_v8.xpt', '6286f377e43f666672a1cdaafd59312bc5b1fc9dc574d21a0663ea5f31476ffb', 19),
     (PYRS, 'sample.xpt', '2e7791b96e35234d1f7016b4f4b22ddc93b4c27b7cad6ae23cfc8dab692c79ab', 5),
     (HAVEN, 'far-future-dates.xpt', 'bb567c9997d0351c9cefb3f3a5b3b9b7ed4fbf2f265820a1525d72b396fb8adc', 3),
     (XPORT, 'test_v89.py', '8773e0df40f1313f1835dc42f92d0d15123210abe775e85efa913502593d70a5', 4),
+    (XPORT+'data/', 'example.xpt', '2072dca6b383b740dbeb3322b94a74b30c2da158fef724b22e5d88598194c252', 0),
     (SAS_R, 'Alfalfa.xpt', 'be45dad87c2f86da5c0ff0eef3251de40d4c43d896a1965fcacfbbcc92612f0d', 40),
     (SAS_R, 'cars.xpt', '42841ed2cc5b9d2faf182d38473017a3a6bc1302282e355ca21a601366ab26a6', 26),
     (SAS_R, 'puromycin.xpt', 'c00a67e5fdd7ad9abe88a0957c648907636d96e8d901feb8c80d6329b0cc5e4e', 23),
@@ -67,6 +68,13 @@ def compare_values(view, frame):
 
 def verify_case(prefix, name, digest, rows, cache, tmp):
     p = fixture(prefix, name, digest, cache, tmp)
+    if rows == 0:
+        raw=p.read_bytes()
+        mark=raw.index(b'HEADER RECORD*******NAMESTR')
+        check(raw[mark+48:mark+58]==b'0000000000' and raw[mark+80:].startswith(b'HEADER RECORD*******OBS'),name)
+        job('inspect',p,error='no variables')
+        print(name,'zero-column member refused')
+        return 0
     if rows is None:
         check(p.read_bytes().count(b'HEADER RECORD*******MEMBER  HEADER RECORD!!!!!!!') > 1, name)
         job('verify',p,error='multiple')
@@ -127,4 +135,5 @@ if __name__=='__main__':
     (ROOT/'work').mkdir(exist_ok=True)
     with TemporaryDirectory(dir=ROOT/'work') as tmp:
         count=sum(verify_case(*case,cache,Path(tmp)) for case in CASES)
+    check(count==685, 'unexpected corpus coverage')
     print('PASS',len(CASES),'upstream cases,',count,'logical cells')
