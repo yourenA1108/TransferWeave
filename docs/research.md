@@ -4,7 +4,7 @@
 
 ## 需求与查重
 
-[CDC NHANES 数据入口](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/faq.aspx) 以 XPT 发布调查表，表与字段另有字典。读取者实际面对跨表关联、字段保留和编码解释问题。[美国国会图书馆 V8 格式记录](https://www.loc.gov/preservation/digital/formats/fdd/fdd000467.shtml) 说明了长名与标签扩展。[ReadStat](https://github.com/WizardMac/ReadStat) 和 [pyreadstat](https://github.com/Roche/pyreadstat) 提供独立跨语言参照。本项目直接处理公开 V5 文件，V8 互操作以独立实现生成的文件为依据。没有外部客户签约或用户访谈证据，尚未证明市场规模。
+[CDC NHANES 数据入口](https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/faq.aspx) 以 XPT 发布调查表，表与字段另有字典。读取者实际面对跨表关联、字段保留和编码解释问题。[美国国会图书馆 V8 格式记录](https://www.loc.gov/preservation/digital/formats/fdd/fdd000467.shtml) 说明了长名与标签扩展。[ReadStat](https://github.com/WizardMac/ReadStat) 和 [pyreadstat](https://github.com/Roche/pyreadstat) 提供独立跨语言参照。本项目直接处理公开 V5 文件，V8 互操作使用 ReadStat 生成文件和多个仓库保存的上游样本，详见[逐格核验记录](verification.md)。没有外部客户签约或用户访谈证据，尚未证明市场规模。
 
 读取 [Mooncakes 模块索引](https://mooncakes.io/api/v0/modules) 的 4,617 条记录，检索名称、说明、关键词及仓库。词组包括 SAS、XPORT、XPT、CDISC、NHANES、ReadStat、统计数据和 SAS7BDAT。补查文档与 GitHub，防止模块元数据漏掉子功能。
 

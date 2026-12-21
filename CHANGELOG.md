@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.2.0 本地候选版 · 2026-12-21
+
+- 新增离线验证页，支持导入真实 XPT、核验 JSON 配对、下载文件、检查单元格字节和错误演示。
+- 允许两种完整的 V8 描述符偏移模式与一致的零基编号，Origin 新增 ordinal_base、numeric_first_positions。读取保持逻辑列序。写出使用连续偏移与一基编号。
+- 数字导入和请求字面量拒绝相邻标识符混淆。修订和删除核验 IBM 有效位。配套文件验证通过后允许表内出现成员头同名字符串。
+- 新增公开样本、跨工具追加、CLI 错误清理和双浏览器验证。统一复验命令为 `python tools/recheck.py`。
+- 调用方自行构造 Origin 时需补足新增字段。Dictionary.bind 和 PackedDictionary.bind 多一个可选 single_dataset 参数。保留原有交付清单版本。
+
 ## 0.1.0 本地候选版 · 2026-12-21
 
 - 支持单成员 XPORT V5 与 V8、LABELV8 与 LABELV9、136 和 140 字节描述符、IBM 数值与缺失标记。

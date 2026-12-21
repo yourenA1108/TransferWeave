@@ -28,7 +28,7 @@
 
 - 等值、大小关系使用 eq、ne、lt、le、gt、ge，形式为 `["ge","id",2]`。字段比较用 `["fields","low","le","high"]`。between 含端点，in 接值数组，prefix 与 contains 作用于字符列。
 - 用 and、or、not 嵌套表达式。数字缺失顺序为 `._ < . < .A < … < .Z < 任意有限数`。普通缺失用 null，字母缺失用 `{"missing":"A"}`。字符空串视为缺失，字符串按 MoonBit 字符串比较。值的 JSON 输出采用带标签数组，如 `["Missing","A"]`。
-- 行号和数量参数只接受十进制非负整数字面量。数值键和修订值如果经 binary64 最短十进制往返会变成其他数字则拒绝。高精度标识符建议从源端保存成字符列。
+- 行号和数量参数只接受十进制非负整数字面量。数字字面量经 binary64 变换后若改变规范十进制表示就拒绝，绝对值达到 2^53 时使用实际存储的精确整数比较。高精度标识符建议从源端保存成字符列。
 
 ## 版本交付
 
@@ -56,7 +56,7 @@ node tools/xpt.mjs revise trial/current.xpt --options "@examples/revision.json" 
 node tools/xpt.mjs compare trial/current.xpt trial/revision.xpt
 ```
 
-预期仅第 0 行 shipment_status 从 .A 变为 1。重复对新文件应用相同修订会触发 precondition。update 必须提供每个修改字段的旧值。delete 需提供 key 与完整旧行 expected。insert 需传完整 values。批内禁止重复命中、复用删除键或修改键列。顺序是保留行按源序，新增行按请求序。所有编辑都以同一份稳定源为基准。
+预期仅第 0 行 shipment_status 从 .A 变为 1。重复对新文件应用相同修订会触发 precondition。update 必须提供每个修改字段的旧值。已有 IBM 数值包含 Double 无法表达的低位时，即使显示值相同，update 和 delete 仍会拒绝该数值的近似旧值。delete 需提供 key 与完整旧行 expected。insert 需传完整 values。批内禁止重复命中、复用删除键或修改键列。顺序是保留行按源序，新增行按请求序。所有编辑都以同一份稳定源为基准。
 
 - append 按不区分大小写的变量名纵向合并。alignment 默认 match，也可取 union 或 intersection。metadata 默认 strict，可显式指定 fill 补空值或 first 采用首个定义。source_column 记录来源，输出为 V8。
 - join 需要两个文件及唯一 keys。mode 默认 both，拒绝未匹配键，另有 inner、left、full。设置 right_prefix 处理同名非键列，indicator 写匹配来源。示例 `{"keys":["SEQN"],"mode":"left","indicator":"origin"}`。两侧编码必须一致。
@@ -71,4 +71,4 @@ node tools/xpt.mjs compare trial/current.xpt trial/revision.xpt
 
 ## 库调用约定
 
-生产 API 见 [接口清单](../src/pkg.generated.mbti)。Source::new 必须读满指定字节并保持内容不变。自定义 sink 收到错误时须丢弃所有已写部分。库内低层 Dictionary.bind 与 restore 只核验逻辑结构和行数，允许有意改值。需要精确绑定同一文件时使用 Table.deliver 和 Delivery.parse / restore_to，与命令行一致。
+生产 API 见 [接口清单](../src/pkg.generated.mbti)。Source::new 必须读满指定字节并保持内容不变。自定义 sink 收到错误时须丢弃所有已写部分。库内低层 Dictionary.bind 与 restore 只核验逻辑结构和行数，允许有意改值。只有已从外部确认单成员时才可传 single_dataset=true。需要核对同一份交付文件时使用 Table.deliver 和 Delivery.parse / restore_to，与命令行一致。

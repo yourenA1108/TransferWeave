@@ -2,7 +2,7 @@
 
 ## 结论
 
-本地 0.1.0 的实现基线为 `f0cce024a502cc5c64317918089ee6b809acba85`。2026-12-21 在 Windows x64 用 git clone --no-local 创建全新副本，检查工作树为空，再运行以下命令。可追踪输出保存在 [clean-run.txt](clean-run.txt)，已替换本机用户路径并节选长 JSON。后续证据归档提交只增加说明、日志及验收记录。以最终交接目录中的复验日志为准。
+本地 0.2.0 的工程基线为 `fc724f4309b5beac2c7c23d581cd28c5e2161c7d`。2026-12-21 在 Windows x64 用 git clone --no-local 创建全新副本，检查工作树为空，再运行以下命令。可追踪输出保存在 [clean-0.2.0.txt](clean-0.2.0.txt)，旧版本存档见 [0.1.0](clean-run.txt)，已替换本机用户路径并节选长 JSON。后续证据归档提交只增加说明、日志及验收记录。以最终交接目录中的复验日志为准。
 
 主环境是 moon 0.1.20261021、moonc 0.10.17+093cb8f9c、Node 24.24.0、Python 3.13.7。测试依赖固定在 requirements-dev.txt。仓库只对当时工具链的 implicit_impl_as_method 迁移警告作配置。格式检查、接口差异和其余严格警告均纳入复验。
 
@@ -23,18 +23,33 @@ moon package
 python tools/consumer.py
 python -m pip install -r requirements-dev.txt
 python tools/oracle.py --nhanes
+python tools/corpus.py
+python tools/build_lab.py
 ```
 
-另逐次将上述 js 目标替换为 wasm-gc 和 wasm。全部通过，各 55 个测试。接口基准取默认后端，bridge 仅为 Node 提供 JS 导出。tools/consumer.py 将 moon package 实际产物解压，在临时 moon.work 中仅声明解压包和另一个独立模块，经 JS 与 Wasm GC 调用读写、筛选、迁移、恢复、合表和对比。此处验证的是本地包，不是远程依赖解析。
+也可在解压目录运行 `python tools/recheck.py --nhanes`。浏览器额外验证见[离线页说明](lab.md)，生态对照单独采用 RC2 编译器，见[对照实验](research.md)。
+
+另逐次将上述 js 目标替换为 wasm-gc 和 wasm。全部通过，各 62 个测试。接口基准取默认后端，bridge 为 Node 和离线页面提供 JS 导出。tools/consumer.py 将 moon package 实际产物解压，在临时 moon.work 中仅声明解压包和另一个独立模块，经 JS 与 Wasm GC 调用读写、筛选、迁移、恢复、合表和对比。此处验证的是本地包，不是远程依赖解析。
 
 ## 关键结果
 
 - 入口 `tools/oracle.py` 使用 pyreadstat 1.3.8 写独立 V5、V8 与 LABELV9 样本，检查长名冲突、DATE9. 和 LONGLONGFMT10.2、标签及反向可读性。1,025 × 5 个数值与缺失位置逐格等于 ReadStat 的结果。V5 的 3 行短表不提供行数时按预期拒绝，行数提示 1 被拒绝，提示 3 可读。
 - [CDC DEMO_J](https://wwwn.cdc.gov/nchs/data/nhanes/public/2017/datafiles/DEMO_J.htm) 为 9,254 × 46，[BMX_J](https://wwwn.cdc.gov/nchs/data/nhanes/public/2017/datafiles/BMX_J.htm) 为 8,704 × 21。两表按 SEQN 左联，匹配 8,704 行，仅左侧 550 行，右侧无余行。独立 ReadStat 读入并用 pandas merge 建参照，逐格核对 610,764 个原始值和 9,254 个来源标记。合表再做 V8 → V5 → V8 后字典和全部观测字节相等。
+- 为验证按名称追加，另由 ReadStat 把 DEMO_J 按原始行序分成 4,103 行与 5,151 行两份 V8。人为增加宽度为 1 和 12 字节的 Dispatch，反转第二批列序。append 加来源列 BatchNo 后与独立 pandas 拼接结果的 9,254 × 48 共 444,192 格一致。这两批是派生测试数据。
 - pandas 3.1.0 的独立 read_sas 对 DEMO_J 的 18,308 个八字节全零字段读出 2 的负 260 次方。工具验证每一处的文件偏移、原字节均为零及 ReadStat 返回 0，保留差异，以文件编码、手算零值和 ReadStat 为依据。未放宽整表对比的精度。分组均值及样本标准差另按相对容差 1e-12 检查。
 - `tools/stress.mjs` 在内存中构造 5,000 行、每行 4,112 字节的单表，共 20,561,200 字节。扫描末 200 行，对 flag=2 的 66 行只返回 id。记录宿主 read 调用字节总和，普通方式 823,680，稀疏方式 3,408，结果逐项一致。两者均含目录读取，观测区分别为 822,400 与 2,128。另跑全表 verify，最大单次读取 61,680 字节。该数字不代表峰值内存或一般查询速度。
 - 在固定小文件上用确定性种子做 2,500 次字节变异，1,809 次得到受控错误，没有越界请求或运行时崩溃。其余变异可能落在保留区或产生另一个合法值，不能据此声称能检测一切损坏。
-- 统计工具只看 src 的 .mbt 实现，排除 demo、常规与白盒测试、空行、注释和三行内嵌 JS 表达式。共 6,187 行，进一步去除只含标点的行后为 5,038。测试、文档、自动生成接口、Python 和 Node 宿主均未充当规模依据。
+- 统计工具只看 src 的 .mbt 实现，排除 demo、常规与白盒测试、空行、注释和三行内嵌 JS 表达式。共 6,277 行，进一步去除只含标点的行后为 5,116。测试、文档、自动生成接口、Python 和 Node 宿主均未充当规模依据。
+
+## 0.2.0 外部样本和失败回归
+
+[corpus.py](../tools/corpus.py) 核对 11 份外部输入的固定摘要。8 张单表共 685 格。每张表校验列名、行序和值，V5 先升版，随后生成 V5 和恢复版。另用 Python 从 OBS 标记后直接切取观测区，与两端原始字节逐段比较。datetime.xpt、test2.xpt 含多个成员，example.xpt 含零个字段，三者均按范围拒绝。
+
+- 旧版 1ff4edc 在 dates_xpt_v8.xpt 的字节 864 拒绝偏移。该表带 SAS 9.1 和 LIN X64 标记。修复后 19 × 9 格与独立读者一致，包括夹在数值字段间的文本日期。文件头标记无法证明商业软件认证。
+- 同版在 selik/xport 的样本字节 646 拒绝零基编号。修复后按其独立测试期望核验 4 × 6 格及第 4、5 列的标签。该例按 UTF-8 解码雪人字符。ReadStat 对零基扩展的标签归属有差异，因此只在其余 7 张表上以它为列标签参照。4 至 5 行均符合物理长度，依据上游预期显式提供 4 行。见[描述符回归](../src/descriptor_wbtest.mbt)。
+- [精度回归](../src/identity_wbtest.mbt) 覆盖 CSV 数字 9007199254740993 被舍为邻号、IBM 原值末位差异被修订旧值检查忽略、尾空格键冲突。CLI 用手算的 41f0000000000000 加一位构造近似 15，拒绝错误前置条件，原始字节仍能往返。三类错误均检查无输出及无暂存残留。
+- [记录头文本回归](../src/marker_wbtest.mbt) 在合法文本中放入 MEMBER 前缀。未配对文件仍保守拒绝，清单验证后普通及分段交付均能还原，改动一字节后写出次数为零。
+- 浏览器实测 Chrome 159.0.8154.110 与 Edge 159.0.4402.72。两端均验证下载文件、跨入口还原、改动副本拒绝、行数提示、宽字符分段以及 390 像素视口。Chrome 额外核验本机 DEMO_J 全部 425,684 格。两次测试中 Playwright 观察到页面 HTTP(S) 请求数和页面脚本错误数均为零。
 
 ## 尚未验证或已知限制
 

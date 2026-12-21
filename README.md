@@ -6,6 +6,12 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
+## 在浏览器里验证
+
+交付目录中的 `TransferWeave.html` 可以直接用 Chrome 或 Edge 打开，无需起服务器。示例会真实生成长字段名冲突的 V8，导出 V5 后用清单恢复，并比较字典与全部观测。点选 `._` 可查看三次读数的原始字节，再点“模拟改动 1 字节”，确认引擎会拒绝恢复损坏的副本。可以换用自己的单表，或选择 V5 加配套 JSON。详见[离线页说明](docs/lab.md)。
+
+从源代码生成相同页面需要 Python 3.13 和主工具链。运行 `python tools/build_lab.py`，双击 `work/TransferWeave.html`。页面在本地运行编译后的 MoonBit 模块，不连接远程服务。
+
 ## 三分钟验证
 
 已测主工具链为 moonc `0.10.17+093cb8f9c`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
@@ -50,9 +56,11 @@ fn select_pending(bytes : Bytes) -> Bytes raise @x.Fault {
 
 ## 可复现验证
 
+- `python tools/recheck.py` 逐个执行三个后端的严格检查、构建、测试、示例，检查接口差异、运行压力实验、构建离线页和本地包，再运行隔离下游。需要 Python、MoonBit 与 Node，无需安装 Python 第三方包。源码 ZIP 解压后也可运行。
 - `node tools/stress.mjs` 比较普通与稀疏读取的实际字节数，运行 2,500 次确定性变异。
 - `python tools/lines.py` 分文件统计 MoonBit 实现。统计排除测试、示例、空行、注释、接口文件及嵌入的 JS 表达式。
 - Python 3.13 的独立验证环境安装 `python -m pip install -r requirements-dev.txt`，执行 `python tools/oracle.py`。增加 `--nhanes` 会按需下载两份 CDC 公共数据到 work 并核对摘要。请先阅读 [数据使用说明](NOTICE.md)。
+- `python tools/recheck.py --nhanes` 在本地检查基础上增加独立读写、11 个上游样本及两份真实调查表，需先安装验证依赖。仅需小型外部样本可用 `--external`。复用已核对的输入可指定 `--cache 路径`。
 - 所有命令与预期见 [复验记录](docs/verification.md)。[申报承诺与验收表](docs/commitments.md) 记录本地证据。
 
 ## 适用边界
