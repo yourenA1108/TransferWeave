@@ -197,7 +197,7 @@ pub(all) struct Dictionary {
   rows : Int32
   changes : Array[Change]
 } derive(Eq, ToJson, @debug.Debug, @json.FromJson)
-pub fn Dictionary::bind(Self, Source) -> Table raise Fault
+pub fn Dictionary::bind(Self, Source, single_dataset? : Bool) -> Table raise Fault
 pub fn Dictionary::parse(String) -> Self raise Fault
 pub fn Dictionary::serialize(Self) -> String raise Fault
 pub fn Dictionary::validate(Self) -> Unit raise Fault
@@ -367,6 +367,8 @@ pub(all) struct Origin {
   release : String
   created : String
   modified : String
+  ordinal_base : Int32
+  numeric_first_positions : Bool
   descriptor_size : Int32
   extended : String
 } derive(Eq, ToJson, @debug.Debug)
@@ -379,7 +381,7 @@ pub(all) struct PackedDictionary {
   groups : Array[SegmentGroup]
   changes : Array[Change]
 } derive(Eq, ToJson, @debug.Debug, @json.FromJson)
-pub fn PackedDictionary::bind(Self, Source) -> Table raise Fault
+pub fn PackedDictionary::bind(Self, Source, single_dataset? : Bool) -> Table raise Fault
 pub fn PackedDictionary::parse(String) -> Self raise Fault
 pub fn PackedDictionary::validate(Self) -> Unit raise Fault
 

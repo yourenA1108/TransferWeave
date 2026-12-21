@@ -183,14 +183,16 @@ pub fn Delivery::restore_to(
     "manifest",
     "file CRC differs from delivery",
   )
+  // The manifest identifies one emitted table. An in-band header prefix
+  // can be a legitimate text field. Keep row, schema and payload checks.
   match self.payload {
     Direct(d) => {
-      let t = d.bind(source)
+      let t = d.bind(source, single_dataset=true)
       t.restore_to(d, sink)
       layout(d.original).snapshot()
     }
     Segmented(d) => {
-      let t = d.bind(source)
+      let t = d.bind(source, single_dataset=true)
       t.unpack_to(d, sink)
       layout(d.original).snapshot()
     }

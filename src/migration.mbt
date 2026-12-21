@@ -198,11 +198,14 @@ fn Table::check_dictionary(self : Table, d : Dictionary) -> Unit raise Fault {
 pub fn Dictionary::bind(
   self : Dictionary,
   source : Source,
+  single_dataset~ : Bool = false,
 ) -> Table raise Fault {
   self.validate()
-  let table = inspect_source(source, encoding=self.legacy.encoding).bind(
-    rows=self.rows,
-  )
+  let table = inspect_source(
+    source,
+    encoding=self.legacy.encoding,
+    single_dataset~,
+  ).bind(rows=self.rows)
   table.check_dictionary(self)
   table
 }

@@ -135,9 +135,10 @@ pub fn PackedDictionary::parse(s : String) -> PackedDictionary raise Fault {
 pub fn PackedDictionary::bind(
   self : PackedDictionary,
   source : Source,
+  single_dataset~ : Bool = false,
 ) -> Table raise Fault {
   self.validate()
-  let d = inspect_source(source, encoding=self.legacy.encoding)
+  let d = inspect_source(source, encoding=self.legacy.encoding, single_dataset~)
   require(
     d.schema() == self.legacy,
     "segments",
