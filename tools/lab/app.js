@@ -1,0 +1,219 @@
+const el = id => document.getElementById(id)
+const node = (tag,value,cls) => {
+  const x = document.createElement(tag)
+  if (value !== undefined) x.textContent = value
+  if (cls) x.className = cls
+  return x
+}
+const blobURL = (data,type) => URL.createObjectURL(new Blob([data],{type}))
+const engine = Uint8Array.from(atob(el('engine').textContent), c=>c.charCodeAt(0))
+const source = URL.createObjectURL(new Blob([engine,el('worker').textContent],{type:'text/javascript'}))
+const fmt = n=>n.toLocaleString('zh-CN')
+const tabs = [...document.querySelectorAll('[data-tab]')]
+const labels = tabs.map(b=>b.textContent)
+let worker, model, manifest, files = [], name, row=0, column=0
+const max = 16*1024*1024
+
+function clear() {
+  files.forEach(url=>URL.revokeObjectURL(url))
+  files=[]
+  el('downloads').replaceChildren()
+  el('workspace').hidden = true
+  el('outcome').hidden = true
+  el('probe').disabled = false
+  model = manifest = null
+  if(worker) worker.terminate()
+}
+function status(text,error=false) {
+  el('notice').hidden = !text
+  el('notice').textContent = text
+  el('notice').className = error?'error':''
+}
+function fail(message) {
+  clear()
+  status('未生成交付文件。'+message,true)
+}
+function launch(request,title) {
+  clear()
+  name = title
+  status('正在逐行检查 '+title+'…')
+  worker = new Worker(source)
+  worker.onerror = e => fail(e.message || '引擎启动失败，请使用新版 Chrome 或 Edge 打开本地文件。')
+  worker.onmessage = ({data}) => {
+    if(data.error) { fail(data.error); return }
+    if(data.refused) {
+      el('outcome').hidden = false
+      el('outcome').textContent = '已拒绝恢复改动后的副本。原文件保持不变。 '+data.refused
+      el('probe').disabled = false
+      return
+    }
+    try {
+      model = data.result
+      manifest = JSON.parse(model.manifest)
+      render()
+      status('')
+      el('workspace').hidden = false
+    } catch(e) { fail(e.message) }
+  }
+  worker.postMessage(request)
+}
+el('probe').onclick = () => {
+  el('outcome').hidden=true
+  el('probe').disabled=true
+  const {file,start}=model.stages[1]
+  worker.postMessage({probe:true,v5:file,start,manifest:model.manifest})
+}
+el('reset').onclick = () => {
+  el('form').reset()
+  el('rows').disabled=el('encoding').disabled=false
+  launch({sample},'Shipments.xpt')
+}
+el('select').onclick = () => el('open').showModal()
+el('close').onclick = () => el('open').close()
+el('json').onchange = () => {
+  el('rows').disabled = el('encoding').disabled = !!el('json').files.length
+}
+el('form').onsubmit = async e => {
+  e.preventDefault()
+  const f=el('xpt').files[0], side=el('json').files[0]
+  el('start').disabled=true
+  el('reset').disabled=el('select').disabled=true
+  el('open').close()
+  clear()
+  status('正在本机读取文件…')
+  try {
+    if(f.size>max || (side && side.size>max)) throw Error('文件超过 16 MiB，请使用命令行。')
+    const raw=new Uint8Array(await f.arrayBuffer())
+    const pair=side ? new TextDecoder('utf-8',{fatal:true}).decode(await side.arrayBuffer()):undefined
+    const rows=el('rows').value ? el('rows').valueAsNumber:undefined
+    launch({raw,pair,rows,encoding:el('encoding').value},f.name)
+  } catch(err) { fail(err.message) }
+  finally { el('reset').disabled=el('select').disabled=el('start').disabled=false }
+}
+function group(i) {
+  return manifest.dictionary.groups?.[i] || {first:i,count:1}
+}
+function render() {
+  const {mode,stages,report,encoding}=model
+  const {dictionary:d,segmented}=manifest
+  const {fields}=d.original
+  const base = name.replace(/\.(xpt|xport)$/i,'')
+  el('kind').textContent = {example:'内置示例',file:'本地 V8',pair:'清单恢复',upgrade:'V5 升版'}[mode]
+  el('file').textContent = name
+  el('meta').textContent = fmt(d.rows)+' 行  ·  '+fields.length+' 列  ·  '+encoding.toUpperCase()+'  ·  '+fmt(stages[0].file.length)+' B (V8)'
+  const notes=[]
+  if(mode==='upgrade') notes.push('已先将 V5 升为 V8。没有配套清单，无法推断以前的长名。')
+  if(mode==='pair') notes.push('配套清单与输入文件的校验值相符。以下以清单恢复的 V8 为起点，重新导出并验证。')
+  if(segmented) notes.push('宽字符字段已分成带长度前缀的多列，请连同清单恢复后再使用。')
+  el('note').hidden = !notes.length
+  el('note').textContent = notes.join(' ')
+  el('checked').textContent = '已核验 '+fmt(report.compared_rows)+' 行 · '+fmt(report.compared_rows*fields.length)+' 个单元格'
+  el('metrics').replaceChildren()
+  for (const [label,value] of [['字典差异',report.schema_changes.length],['行缺失或移位',report.left_only+report.right_only+report.moved_rows],['值差异',report.different_values],['字节不同的单元格',report.different_bytes]]) {
+    const entry=node('div')
+    entry.append(node('dt',label),node('dd',value))
+    el('metrics').append(entry)
+  }
+  el('mapping').replaceChildren()
+  const used = new Set()
+  let collision = false
+  fields.forEach((f,i)=>{
+    const {first,count}=group(i)
+    const legacy=d.legacy.fields.slice(first,first+count)
+    const tr=node('tr')
+    const prefix=f.name.toUpperCase().slice(0,8)
+    if (used.has(prefix)) collision=true
+    used.add(prefix)
+    for(const [label,title] of [[f.name,f.label],[legacy.map(g=>g.name).join(' + '),legacy.map(g=>g.label).join(' / ')],[stages[2].schema.fields[i].name,stages[2].schema.fields[i].label]]) {
+      const td=node('td',label)
+      td.title=title
+      tr.append(td)
+    }
+    tr.append(node('td',(f.kind==='Numeric'?'数值':'文本')+' / '+f.width))
+    el('mapping').append(tr)
+  })
+  el('mapcount').textContent=fields.length+' 列 → '+d.legacy.fields.length+' 列 → '+stages[2].schema.fields.length+' 列'
+  el('reason').textContent=(collision?'多个字段的前 8 个字符重名，已分配不同短名。':'')+'悬停查看标签。原始名称与标签保存在 JSON 清单中。'
+  el('crc').textContent='V5 · CRC-32  '+manifest.file.crc32.toUpperCase()
+  for(const [title,suffix,data] of [['起始 V8','.source.xpt',stages[0].file],['交付 V5','.legacy.xpt',stages[1].file],['配套清单','.legacy.xpt.json',new TextEncoder().encode(model.manifest)],['恢复 V8','.restored.xpt',stages[2].file]]) {
+    const a=node('a',title)
+    a.href=blobURL(data,suffix.endsWith('json')?'application/json':'application/octet-stream')
+    files.push(a.href)
+    a.download=base+suffix
+    a.append(node('span',fmt(data.length)+' B'),node('b','↓'))
+    el('downloads').append(a)
+  }
+  row=column=0
+  if(stages[0].data.length) {
+    const missing=stages[0].data[0].values.findIndex(v=>v[0]==='Missing')
+    if(missing>=0) column=missing
+  }
+  show(0)
+}
+function display([tag,v]) {
+  if(tag==='Missing') return v==='.'?'.':'.'+v
+  if(tag==='Number' && Number.isInteger(v) && !Number.isSafeInteger(v)) return BigInt(v).toString()
+  return String(v).length>100 ? String(v).slice(0,100)+'…' : String(v)
+}
+function show(i) {
+  tabs.forEach((b,j)=>b.setAttribute('aria-pressed', String(i===j)))
+  const {schema,data}=model.stages[i]
+  el('grid').classList.toggle('compact',schema.fields.length<=3)
+  const head=node('tr')
+  head.append(node('th','#'))
+  for(const f of schema.fields.slice(0,32)) {
+    const th=node('th',f.name)
+    th.title=f.label
+    head.append(th)
+  }
+  el('cols').replaceChildren(head)
+  el('body').replaceChildren()
+  data.forEach(({index,values},r)=>{
+    const tr=node('tr')
+    tr.append(node('td',index+1))
+    values.forEach((v,j)=>{
+      const td=node('td')
+      const button=node('button',display(v),'value'+(v[0]==='Missing'?' missing':''))
+      button.setAttribute('aria-label','第 '+(r+1)+' 行 '+schema.fields[j].name+' '+display(v))
+      const groups=manifest.dictionary.groups
+      const field=i===1 && groups ? groups.findIndex(g=>j>=g.first && j<g.first+g.count):j
+      button.dataset.field=field
+      button.onclick=()=>{ row=r;column=field;highlight() }
+      td.append(button)
+      tr.append(td)
+    })
+    el('body').append(tr)
+  })
+  el('limit').textContent = data.length ? '显示前 '+data.length+' 行、'+Math.min(32,schema.fields.length)+' 列。点选单元格查看字节。数字预览按双精度显示。':'文件没有观测行，仅核对字段字典。'
+  el('bytes').hidden=!data.length
+  if(data.length) {
+    if(i===1 && group(column).first>=32) column=0
+    highlight()
+  }
+  el('grid').scrollLeft=0
+}
+function highlight() {
+  const {first,count}=group(column)
+  for(const b of el('body').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed',String(b.closest('tr').sectionRowIndex===row && +b.dataset.field===column))
+  }
+  const f=model.stages[0].schema.fields[column]
+  el('cell').textContent='第 '+(row+1)+' 行 · '+f.name
+  el('hex').replaceChildren()
+  let cut=false
+  model.stages.forEach(({file,start,schema},i)=>{
+    const index=i===1?first:column
+    const sum=fs=>fs.reduce((n,x)=>n+x.width,0)
+    const offset=start+row*sum(schema.fields)+sum(schema.fields.slice(0,index))
+    const width=sum(schema.fields.slice(index,index+(i===1?count:1)))
+    const hex=[...file.subarray(offset,offset+Math.min(width,16))].map(b=>b.toString(16).padStart(2,'0')).join(' ').toUpperCase()
+    const line=node('div',undefined,'byte')
+    line.append(node('span',labels[i]),node('code',hex+(width>16?' …':'')),node('b','@ '+offset))
+    el('hex').append(line)
+    cut ||= width>16
+  })
+  const v=model.stages[0].data[row].values[column]
+  el('explain').textContent=(count>1?'V5 是带长度前缀的承载列，已拼接恢复。':v[0]==='Missing'?display(v)+' 是 SAS 缺失标记，首字节保留缺失类别。':f.kind==='Numeric'?'IBM 十六进制浮点数按原始字节传递。':'定长文本按字节存储，末尾用空格填充。')+(cut?'长字段仅显示前 16 字节。':'')+'偏移从 0 开始。'
+}
+tabs.forEach((b,i)=>b.onclick=()=>show(i))
+el('reset').click()

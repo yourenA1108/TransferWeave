@@ -1,0 +1,140 @@
+"""Exercise the generated file:// lab offline. Needs Playwright and a local browser."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import zlib
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument('--browser', type=Path, help='Path to Chrome or Edge')
+parser.add_argument('--cdc',type=Path,help='Optional local DEMO_J.xpt previously verified by oracle.py')
+parser.add_argument('--page',type=Path,default=root/'work/TransferWeave.html')
+args = parser.parse_args()
+
+def require(condition, why):
+    if not condition:
+        raise AssertionError(why)
+
+def cli(action, *files, **options):
+    cmd = ['node',str(root/'tools/xpt.mjs'),action,*map(str,files)]
+    for key,value in options.items():
+        cmd += ['--'+key,str(value)]
+    return json.loads(subprocess.check_output(cmd,cwd=root,encoding='utf8'))
+
+def fixture(folder, width):
+    name = 'Text'+str(width)
+    data=folder/(name+'.csv')
+    xpt=folder/(name+'.xpt')
+    value='12345678' if width==8 else '南'*65+'A'+'京'*60
+    data.write_text('description\n'+value+'\n','utf8')
+    spec={'dataset':name,'columns':[{'name':'description','kind':'character','width':width}]}
+    cli('import',data,options=json.dumps({'schema':spec}),out=xpt)
+    return xpt
+
+def test(browser, folder):
+    net, errors = [], []
+    context=browser.new_context(accept_downloads=True,offline=True,viewport={'width':1340,'height':1024})
+    context.on('request',lambda req: net.append(req.url) if req.url.startswith(('http:','https:')) else None)
+    page=context.new_page()
+    page.set_default_timeout(15000)
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    page.on('console',lambda m: errors.append(m.text[:200]) if m.type=='error' else None)
+    page.goto(args.page.resolve().as_uri())
+    at=page.locator
+
+    def ready():
+        page.wait_for_selector('#workspace:visible, #notice.error:visible')
+        require(at('#workspace').is_visible(),at('#notice').text_content())
+        require(at('#metrics dd').all_text_contents()==['0']*4,'nonzero difference')
+
+    def upload(xpt, pair=None, rows='', error=None):
+        at('#select').click()
+        at('#xpt').set_input_files(xpt)
+        at('#json').set_input_files(pair or [])
+        if not pair:
+            at('#rows').fill(str(rows))
+        at('#start').click()
+        if error:
+            at('#notice.error').wait_for()
+            require(error in at('#notice').inner_text(),at('#notice').inner_text())
+            require(at('#workspace').is_hidden() and at('#downloads a').count()==0,'stale results')
+        else:
+            ready()
+            require(at('#file').inner_text()==xpt.name,'wrong file')
+
+    def download(i, name):
+        with page.expect_download() as event:
+            at('#downloads a').nth(i).click()
+        path = folder/name
+        event.value.save_as(path)
+        return path
+
+    ready()
+    require('SHIPMEN1' in at('#mapping').inner_text(),'collision')
+    require(at('#hex code').all_text_contents()==['41 00 00 00 00 00 00 00']*3,'missing A')
+    at('[data-tab="1"]').click()
+    require('SHIPMEN1' in at('#cols').inner_text(),'V5 headers')
+    at('#body tr').nth(2).locator('button').nth(1).click()
+    at('[data-tab="2"]').click()
+    require(at('#hex code').all_text_contents()==['5F 00 00 00 00 00 00 00']*3,'missing underscore')
+    require('南京' in at('#body').inner_text(),'UTF-8')
+    at('#probe').click()
+    at('#outcome').wait_for()
+    require('file CRC differs' in at('#outcome').inner_text(),'changed copy accepted')
+    now=download(0,'now.xpt')
+    old=download(1,'old.xpt')
+    side=download(2,'old.xpt.json')
+    back=download(3,'back.xpt')
+    require(now.read_bytes()==back.read_bytes(),'sample bytes')
+    require(json.loads(side.read_text('utf8'))['file']['crc32']==format(zlib.crc32(old.read_bytes()),'08x'),'CRC')
+    cli('restore',old,dict=side,out=folder/'node.xpt')
+    require((folder/'node.xpt').read_bytes()==now.read_bytes(),'Node restore after browser download')
+    upload(old,side)
+    require(at('#kind').inner_text()=='清单恢复','paired restore')
+    broken=folder/'broken.xpt'
+    broken.write_bytes(old.read_bytes()[:-1]+b'!')
+    upload(broken,side,error='file CRC differs')
+    upload(now)
+    require(at('#kind').inner_text()=='本地 V8','local V8')
+    narrow=fixture(folder,8)
+    v5=folder/'narrow.xpt'
+    cli('migrate',narrow,out=v5)
+    upload(v5,error='有歧义')
+    upload(v5,rows=1)
+    require(at('#kind').inner_text()=='V5 升版','row hint')
+    wide=fixture(folder,410)
+    upload(wide)
+    require('承载列' in at('#explain').inner_text(),'segmented')
+    segmented=download(1,'wide.xpt')
+    manifest=download(2,'wide.json')
+    upload(segmented,manifest)
+    require(download(3,'wide-back.xpt').read_bytes()==wide.read_bytes(),'reassembled text')
+    print('Offline downloads + Node restore, V8 / V5, paired CRC refusal, row hint, segmented UTF-8 PASS')
+    if args.cdc:
+        upload(args.cdc)
+        require('9,254 行' in at('#checked').inner_text() and '425,684' in at('#checked').inner_text(),'CDC')
+        require(at('#body tr').count()==8,'preview window')
+        print('CDC DEMO_J: 9254 rows / 425684 cells, eight-row preview PASS')
+    at('#reset').click()
+    ready()
+    page.set_viewport_size({'width':390,'height':840})
+    require(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'mobile overflow')
+    require(at('#grid').evaluate('e=>e.scrollWidth<=e.clientWidth'),'sample overflow')
+    at('#select').click()
+    require(at('#open').evaluate('e=>e.scrollWidth<=e.clientWidth'),'dialog overflow')
+    at('#close').click()
+    require(not errors and not net,(errors,net))
+    print('Chromium',browser.version,'390px layout PASS; page errors 0, HTTP(S) requests 0')
+    context.close()
+
+(root/'work').mkdir(exist_ok=True)
+with sync_playwright() as pw, tempfile.TemporaryDirectory(dir=root/'work') as tmp:
+    browser=pw.chromium.launch(executable_path=args.browser,headless=True,downloads_path=tmp)
+    try:
+        test(browser,Path(tmp))
+    finally:
+        browser.close()

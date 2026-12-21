@@ -32,6 +32,7 @@ jobs:
           moon info
           git diff --exit-code -- '*.mbti'
           node tools/stress.mjs
+          python tools/build_lab.py
           moon package
           python tools/consumer.py
           python tools/lines.py
