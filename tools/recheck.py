@@ -1,6 +1,7 @@
 """Reproduce the local checks from either a Git checkout or an unpacked source archive."""
 import argparse
 from pathlib import Path
+from toolchain import RC2, WARNINGS
 import subprocess
 import sys
 
@@ -19,18 +20,26 @@ def run(*cmd):
 def script(name,*options):
     run(sys.executable,'tools/'+name+'.py',*options)
 
-run('moon','version','--all')
-run('node','--version')
-run('moon','fmt','--check')
-for backend in ['wasm-gc','js','wasm']:
-    for command in ['check','build','test']:
-        mode=['--release'] if command=='build' else []
-        run('moon',command,'--target',backend,'--deny-warn',*mode)
-    run('moon','run','src/demo','--target',backend,'--deny-warn')
 def interfaces():
     return {f.relative_to(root):f.read_bytes() for f in (root/'src').rglob('*.mbti')}
 before=interfaces()
-run('moon','info')
+run('moon','version','--all')
+run('node','--version')
+if RC2:
+    print("RC2 compatibility run: deprecation diagnostics 20/27 are non-blocking. "
+          "Format and .mbti snapshots use the 0.10.17 release compiler.", flush=True)
+    run('moon','check','--target','js,wasm-gc,wasm','--no-mbti')
+else:
+    run('moon','fmt','--check')
+for backend in ['wasm-gc','js','wasm']:
+    for command in ['check','build','test']:
+        mode=['--release'] if command=='build' else []
+        if RC2 and command=='check':
+            mode.append('--no-mbti')
+        run('moon',command,'--target',backend,*WARNINGS,*mode)
+    run('moon','run','src/demo','--target',backend,*WARNINGS)
+if not RC2:
+    run('moon','info')
 if not before or before!=interfaces():
     raise SystemExit('generated API changed; review the local .mbti files')
 run('node','tools/stress.mjs')
@@ -38,6 +47,8 @@ script('lines')
 script('build_lab')
 run('moon','package')
 script('consumer')
+if before!=interfaces():
+    raise SystemExit('package verification changed the checked-in public interface')
 cache=args.cache.resolve()
 if args.external or args.nhanes:
     opts=['--nhanes','--cache',cache] if args.nhanes else []

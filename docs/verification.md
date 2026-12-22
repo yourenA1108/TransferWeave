@@ -1,6 +1,14 @@
 # 复验记录
 
-## 结论
+## 公开交付复验
+
+[GitHub Actions](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) 运行两份任务。主任务严格检查 moonc 0.10.17+093cb8f9c 的格式、生成接口、构建、测试和示例，并运行外部文件、SAS 资料和离线浏览器复验。成功运行的附件 TransferWeave-offline-demo 中含离线 HTML，保留 30 天。两份 CDC 公共调查表需要另行运行 `python tools/recheck.py --nhanes`。
+
+兼容任务使用 moonc 1.0.0-rc2+ca74ebe6d。两版均可运行 `python tools/recheck.py`。RC2 的 `#derive` 语法和部分新参数名无法在 0.10.17 上编译。RC2 先显示完整检查诊断，然后对旧语法与弃用项（20、27）作兼容处理，其他警告仍视作错误。格式及接口文本由主工具链核对，避免新版输出改写仓库文件。RC2 额外执行[两套外部读取器交接测试](research.md)。直接在 RC2 执行 `moon check --deny-warn` 仍会把旧语法的弃用警告判为错误。
+
+[0.3.1 发布基线](https://github.com/yourenA1108/TransferWeave/commit/6c661a4363257339574e72a0f1d2cc3a6c3fe8d4) 的 95 个发布文件已经在独立模块下载逐字节核对。后续验证脚本和说明随仓库更新。使用 `python tools/consumer.py --registry` 可重新从包管理器解析版本，核对 `src/`、`moon.mod` 和 `LICENSE` 共 58 个文件并在三个后端运行下游示例。命令不允许使用父目录的本地工作区，Moon 可复用已下载的同版本缓存。
+
+## 早期本地结论
 
 本地 0.3.1 的工程基线为 `a20ca8a`。2026-12-22 在 Windows x64 用 git clone --no-local 创建全新副本，检查工作树为空，再运行以下命令。可追踪输出保存在 [clean-0.3.1.txt](clean-0.3.1.txt)，旧版存档见 [0.3.0](clean-0.3.0.txt)、 [0.2.0](clean-0.2.0.txt) 与 [0.1.0](clean-run.txt)，已替换本机用户路径并节选长 JSON。历史日志来自更名为正式模块之前的本地测试。日志内提交号与公开历史对应关系见[提交映射](history.md)。
 

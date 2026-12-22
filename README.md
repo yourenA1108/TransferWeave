@@ -6,15 +6,18 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
+[Mooncakes 0.3.1](https://mooncakes.io/docs/yourenA1108/transferweave@0.3.1) · [双工具链验证及离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
+
 ## 与已有 XPORT 读者的分工
 
 如果任务仅需读取 V5，已有 MoonBit 工具可以完成。这里处理的是交付给旧系统之后，怎样恢复原始 V8 字典，并证明哪些内容发生了变化。
 
-| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的库头入口 | TransferWeave 0.3.1 |
+| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的 read_library 与 Reader | TransferWeave 0.3.1 |
 |---|---|---|---|
 | V5 对照文件 | 接受 | 接受 | 接受 |
 | V8 同前缀长名、长标签与日期格式 | 拒绝 LIBV8 | 拒绝该版本 | 读入，生成 V5 和配套清单，再恢复 V8 |
-| 用上述 V8 走完整交接 | 在读入前停止 | 在读入前停止 | 比较列名、标签、格式、行序及原始观测字节，误配清单拒绝恢复 |
+| 用本库降版的出货表 | 读回三行和中文，两个缺失码显示为 null | 使用 Reader 和 3 行提示，保留 .A 和 ._，文本按原始字节核对 | 原始 V5 配合 JSON 复原 V8，改动一个字符后拒绝恢复 |
+| 直接输入 V8 时的结果 | 在读入前停止 | 在读入前停止 | 比较列名、标签、格式、行序及原始观测字节，误配清单拒绝恢复 |
 
 结论限于[所列固定版本和调用入口](docs/research.md)。对照用 ReadStat 生成两份文件，实验入口为 [competitors.py](tools/competitors.py)。将 V5 交给已有工具使用，保留 JSON 与未经改写的 V5 才能严格恢复。单独一份 V5 无法推断丢失的长名。
 
@@ -33,6 +36,8 @@
 ## 三分钟验证
 
 已测主工具链为 moonc `0.10.17+093cb8f9c`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
+
+**先运行 `python tools/recheck.py` 即可在两套工具链上复验。** 使用 Python 3.13。主工具链严格检查格式、接口与警告。1.0.0-rc2 会报告旧版语法弃用，脚本保留诊断并测试三个后端。[查看两个环境的差异](docs/verification.md)。以下为主工具链的分步命令。
 
 ```sh
 moon version --all
@@ -56,6 +61,8 @@ node tools/xpt.mjs view trial/back.xpt --options "@examples/filter.json"
 对比应返回 `identical=true`。最后一条应保留第 0、2 行的 `.A` 和 `._`。配套的 `.json` 是字典与校验信息，交接时必须与 V5 文件一起保存。若旧工具改写了文件，严格恢复会拒绝。需要在原始 V8 上修订时可使用 `preview` 和 `revise`。
 
 ## 嵌入 MoonBit
+
+可先在仓库根目录执行 `python tools/consumer.py --registry`。它会新建独立项目，从 Mooncakes 安装 0.3.1，核对生产源码、测试、接口、清单及许可证，再用三个后端运行下游测试。需要联网，所在目录及上级不可包含 `moon.work`。
 
 在现有 MoonBit 工程中安装并在目标包的 `moon.pkg` 导入。完整示例见 [src/demo](src/demo/main.mbt)。源码开发时可用 moon.work 指向本仓库，验证正式安装时请在独立目录执行。
 

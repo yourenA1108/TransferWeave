@@ -23,6 +23,18 @@
 
 复跑前按 README 编译 JS 并安装验证依赖，随后用 moonc 1.0.0-rc2+ca74ebe6d 执行 `python tools/competitors.py`。脚本从 GitHub 取两份固定提交、核对 ZIP 注释的提交号。在隔离模块中保留目标包原始生产源码和所需导入，仅注入读同一份字节的白盒调用。未运行两个完整项目及其全部依赖。主编译器 0.10.17 无法编译对照版 MoonFrame 的部分新语法，切换编译器后复测成功。
 
+## V5 下游交接实测
+
+2026-12-22 复查 [Mooncakes](https://mooncakes.io/api/v0/modules) 的 4,676 条模块记录。以 XPORT、XPT、SAS、SAS7BDAT、MoonFrame、MoonXPT、ReadStat、NHANES 和本项目名按独立词检索名称、描述、关键词。GitHub 的 [XPORT README 检索](https://github.com/search?q=XPORT+in%3Areadme+language%3AMoonBit&type=repositories) 返回 MoonFrame、MoonXPT 和本项目。元数据检索仍会遗漏包内子功能。
+
+用 `examples/input.csv` 和 `examples/import.json` 生成另一张 V8。两个固定读取入口都对原件给出版本错误。运行 CLI 的 `migrate` 后，只把 V5 字节给下游读取器，JSON 保留在发送方。三列顺序为 SHIPMENT、SHIPMEN1、WAREHOUS。两种读取器各校验全部 9 格及列名。
+
+* MoonFrame 用 `read_xport_frame` 读回 1001 至 1003、英文及南京、广州。第二列依次是 null、1、null，符合该入口对特殊缺失值的约定。
+* MoonXPT 额外走 `Reader::new` 和 `next_row`。以 17 字节分块，明确指定 3 行。第二列为 .A、1、._，字符字段按 UTF-8 原字节及空格填充核验。未测试该工具的中文解码界面。
+* TransferWeave 用配套 JSON 和同一份 V5 恢复 V8，三行字典及观测对比相同。将 North, bay 1 改成 North, bay 2 后，原清单无法通过 CRC 检查，目标文件不存在。CRC 用于发现意外改动，不能证明发送方身份。
+
+在 moonc 1.0.0-rc2 下安装 `requirements-dev.txt`，执行 `python tools/recheck.py` 和 `python tools/competitors.py`。对照归档先核对固定 SHA-256 与提交号，再编译所需源码。两份 V8 都必须命中明确版本错误，其他异常不能充当拒读证据。任何一个 V5 交接断言失败，脚本退出失败。
+
 ## 独立价值与替代路线
 
 需要的交付物是 V5 文件、可恢复字典和原始观测对比。直接调用上述 V5 工具无法接收 LIBV8。仅替换头字符串会错读表名宽度、长标签和观测起点。转 DataFrame 再写出时，特殊缺失类型、原始格式及非精确 IBM 尾数需额外通道保存。可向已有库贡献 V8 入口，但底层按字节取数、交接清单和分段列恢复并不依赖 DataFrame，因而选择独立的轻量库。可把输出 V5 作为现有工具的输入。

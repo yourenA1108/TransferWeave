@@ -2,7 +2,9 @@
 Downloads immutable upstream snapshots into work. No upstream source is distributed.
 """
 import argparse
+import hashlib
 import io
+import json
 import re
 import subprocess
 import tempfile
@@ -11,6 +13,7 @@ import zipfile
 from pathlib import Path
 import pandas as pd
 import pyreadstat as rs
+from oracle import check, job
 
 root=Path(__file__).resolve().parents[1]
 cases=[
@@ -19,6 +22,76 @@ cases=[
  ('ihb2032/MoonFrame','4012aa967407557227240d5cf7194ce81f903e40','ihb2032/MoonFrame',
   ['internal/xport','series','types','internal/buffer','internal/numeric','internal/order','internal/column','internal/text'],
   'read_xport_frame(b)','frame3.zip')]
+
+DIGESTS = {
+    'moonx.zip': '847a70d566f95edea778beff189f2255c9def332317f9eddc0a46c452c4e06ce',
+    'frame3.zip': 'b802d4cdf71f72e293e8a14a64414cbed0c3f04c147e4971a0552e5aa6bf8ba2',
+}
+
+# These tests are injected into the two pinned readers. Their expected cells
+# come from examples/input.csv, independently of TransferWeave's decoder.
+MOONXPT = r'''
+  let options = { ..ReadOptions::default(), row_hints: { "SHIPMENT": 3L } }
+  let reader = Reader::new(input_from_bytes(b, chunk_size=17), options~)
+  let meta = reader.next_dataset().unwrap()
+  let names = ["SHIPMENT", "SHIPMEN1", "WAREHOUS"]
+  assert_true(meta.variables.length() == names.length())
+  for i in 0..<3 {
+    assert_true(text_field(meta.variables[i].name, Ascii) == names[i])
+  }
+  let expected : Array[NumericValue] = [Missing(b'A'), Finite(1.0), Missing(b'_')]
+  let text = ["North, bay 1", "南京", "广州"]
+  for i in 0..<3 {
+    let row = reader.next_row().unwrap()
+    assert_true(row.values[0] == Numeric(Finite(1001.0 + i.to_double())))
+    assert_true(row.values[1] == Numeric(expected[i]))
+    let raw = @utf8.encode(text[i])
+    let padded = Bytes::makei(32, j => if j < raw.length() { raw[j] } else { b' ' })
+    assert_true(row.values[2] == Character(padded))
+  }
+  assert_true(reader.next_row() is None)
+  assert_true(reader.next_dataset() is None)
+'''
+
+MOONFRAME = r'''
+  let (columns, rows) = read_xport_frame(b)
+  assert_true(rows == 3 && columns.length() == 3)
+  let names = ["SHIPMENT", "SHIPMEN1", "WAREHOUS"]
+  let text = ["North, bay 1", "南京", "广州"]
+  for i in 0..<3 {
+    assert_true(columns[i].0 == names[i])
+    assert_true(columns[0].1.get(i).as_float() == 1001.0 + i.to_double())
+    assert_true(columns[2].1.get(i).as_string() == text[i])
+  }
+  // MoonFrame intentionally maps all SAS missing tags to its Null scalar.
+  assert_true(columns[1].1.is_null(0))
+  assert_true(columns[1].1.get(1).as_float() == 1.0)
+  assert_true(columns[1].1.is_null(2))
+'''
+
+def delivery(tmp):
+    """Produce V5 with the public CLI; keep the JSON away from both V5 readers."""
+    original,legacy,back=(tmp/f'{s}.xpt' for s in ('original','legacy','back'))
+    spec=json.loads((root/'examples/import.json').read_text('utf8'))
+    job('import',root/'examples/input.csv',opts=spec,out=original)
+    job('migrate',original,out=legacy)
+    manifest=legacy.with_suffix('.xpt.json')
+    job('restore',legacy,dictionary=manifest,out=back)
+    result=job('compare',original,back)
+    check(result['identical'] and result['report']['compared_rows']==3, 'round trip differs')
+    view=job('view',back)
+    check([row['values'][1] for row in view['data']]==[
+        ['Missing','A'],['Number',1],['Missing','_']], 'lost missing tag')
+    # Simulate a different but structurally valid observation under the same manifest.
+    changed=tmp/'changed.xpt'
+    payload=legacy.read_bytes()
+    check(payload.count(b'North, bay 1')==1,'warehouse not unique')
+    changed.write_bytes(payload.replace(b'North, bay 1',b'North, bay 2'))
+    refused=tmp/'refused.xpt'
+    job('restore',changed,dictionary=manifest,out=refused,error='file CRC differs')
+    check(not refused.exists(),'published a damaged delivery')
+    print('V8 -> V5 + manifest -> V8: 3 rows, .A and ._ retained; one-byte edit refused')
+    return original,legacy
 
 def fixture(tmp,v):
     names=['long_shared_first','long_shared_second','txt'] if v==8 else ['FIRST','SECOND','TXT']
@@ -29,7 +102,7 @@ def fixture(tmp,v):
         variable_format={names[1]:'DATE9.'})
     return file
 
-def stage(tmp,archive,module,dirs,body,files):
+def stage(tmp,archive,module,dirs,body,files,legacy):
     target=tmp/module.split('/')[-1]
     target.mkdir()
     (target/'moon.mod').write_text(f'name = "{module}"\nversion = "0.0.1"\nwarnings = "-implicit_impl_as_method"\n','utf8')
@@ -48,14 +121,39 @@ def stage(tmp,archive,module,dirs,body,files):
                 first=re.search(r'import\s*\{[^}]*\}',s)
                 (dest/path.name).write_text(first[0] if first else '','utf8')
     source=''
+    rejection=('XptError(d) => d.reason' if dirs==['.']
+               else '@types.DataError::Unsupported(detail) => detail')
     for v,f in files.items():
         literal=''.join('\\x%02x'%b for b in f.read_bytes())
-        source+=f'test "v{v}" {{let b=b"{literal}"; try {{ignore({body});println("accepted v{v}")}} catch {{e=>println("rejected v{v}: "+e.to_string())}}}}\n'
+        source+=f'''test "v{v}" {{
+  let b=b"{literal}"
+  try {{
+    ignore({body})
+    println("accepted v{v}")
+  }} catch {{
+    err => {{
+      let detail = match err {{
+        {rejection}
+        other => raise other
+      }}
+      println("rejected v{v}: "+detail)
+    }}
+  }}
+}}
+'''
+    literal=''.join('\\x%02x'%b for b in legacy.read_bytes())
+    probe=MOONXPT if dirs==['.'] else MOONFRAME
+    source+=f'test "delivered V5" {{\n  let b=b"{literal}"\n{probe}\n  println("delivery PASS")\n}}\n'
     (target/dirs[0]/'probe_wbtest.mbt').write_text(source,'utf8')
     result=subprocess.run(['moon','test','--target','wasm-gc'],cwd=target,capture_output=True,encoding='utf8')
     print(module,result.stdout.strip())
-    if result.returncode or 'accepted v5' not in result.stdout or 'rejected v8' not in result.stdout:
-        raise RuntimeError('recheck baseline scope and result: '+result.stderr[-500:])
+    reason='XPORT V8 is not supported' if dirs==['.'] else 'LIBV8'
+    lines=result.stdout.splitlines()
+    ok=all(any(line.startswith('rejected v'+v+': ') and reason in line for line in lines)
+           for v in ('8','8-shipment'))
+    if result.returncode or not ok or 'accepted v5' not in lines or 'delivery PASS' not in lines:
+        detail='\n'.join(part[:800] for part in result.stderr.split('Error: ')[1:])
+        raise RuntimeError('recheck baseline scope and result: '+(detail or result.stdout or result.stderr[-1200:]))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
@@ -66,17 +164,27 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
         tmp=Path(tmp)
         files={v:fixture(tmp,v) for v in (5,8)}
+        original,legacy=delivery(tmp)
+        files['8-shipment']=original
         for repo,sha,mod,dirs,body,cache in cases:
             path=args.cache/cache
             if not path.exists():
                 url=f'https://codeload.github.com/{repo}/zip/{sha}'
-                path.write_bytes(urllib.request.urlopen(url,timeout=60).read())
-            with zipfile.ZipFile(io.BytesIO(path.read_bytes())) as archive:
+                with urllib.request.urlopen(url,timeout=60) as response:
+                    data=response.read(64*1024*1024)
+            else:
+                data=path.read_bytes()
+            check(hashlib.sha256(data).hexdigest()==DIGESTS[cache], 'snapshot digest differs: '+cache)
+            if not path.exists():
+                path.write_bytes(data)
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 if archive.comment.decode()!=sha:
                     raise ValueError('snapshot ID differs')
-                stage(tmp,archive,mod,dirs,body,files)
+                stage(tmp,archive,mod,dirs,body,files,legacy)
         for v,f in files.items():
             cmd=['node',str(root/'tools/xpt.mjs'),'verify',str(f)]
             if v==5:
                 cmd+=['--options','{"rows":3}']
-            print('TransferWeave',v,subprocess.check_output(cmd,encoding='utf8').strip())
+            report=json.loads(subprocess.check_output(cmd,encoding='utf8'))
+            check(report['verified'] and report['rows']==3, 'expected three verified rows')
+            print('TransferWeave',v,report)
