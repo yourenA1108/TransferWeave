@@ -1,6 +1,8 @@
-name = "local/transferweave"
+name = "yourenA1108/transferweave"
 
 version = "0.3.1"
+
+repository = "https://github.com/yourenA1108/TransferWeave"
 
 license = "MIT"
 

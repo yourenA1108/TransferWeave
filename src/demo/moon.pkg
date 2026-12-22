@@ -1,5 +1,5 @@
 import {
-  "local/transferweave" @x,
+  "yourenA1108/transferweave" @x,
 }
 
 pkgtype(kind: "executable")

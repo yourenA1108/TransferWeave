@@ -6,7 +6,19 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
-若两个 IBM 数值只差一个低位，转为 Double 后可能都显示为 15。0.3.0 的筛选、分组和频数仍能区分它们。离线预览标出舍入，命令行使用 `view` 的 `{"wire_detail":true}` 可查看相应字段的原始十六进制。比较报告用 `rounded_differences` 单列这类变化。
+## 与已有 XPORT 读者的分工
+
+如果任务仅需读取 V5，已有 MoonBit 工具可以完成。这里处理的是交付给旧系统之后，怎样恢复原始 V8 字典，并证明哪些内容发生了变化。
+
+| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的库头入口 | TransferWeave 0.3.1 |
+|---|---|---|---|
+| V5 对照文件 | 接受 | 接受 | 接受 |
+| V8 同前缀长名、长标签与日期格式 | 拒绝 LIBV8 | 拒绝该版本 | 读入，生成 V5 和配套清单，再恢复 V8 |
+| 用上述 V8 走完整交接 | 在读入前停止 | 在读入前停止 | 比较列名、标签、格式、行序及原始观测字节，误配清单拒绝恢复 |
+
+结论限于[所列固定版本和调用入口](docs/research.md)。对照用 ReadStat 生成两份文件，实验入口为 [competitors.py](tools/competitors.py)。将 V5 交给已有工具使用，保留 JSON 与未经改写的 V5 才能严格恢复。单独一份 V5 无法推断丢失的长名。
+
+若两个 IBM 数值只差一个低位，转为 Double 后可能都显示为 15。本库的筛选、分组和频数仍能区分它们。离线预览标出舍入，命令行使用 `view` 的 `{"wire_detail":true}` 可查看相应字段的原始十六进制。比较报告用 `rounded_differences` 单列这类变化。
 
 ## SAS 兼容性
 
@@ -14,7 +26,7 @@
 
 ## 在浏览器里验证
 
-交付目录中的 `TransferWeave.html` 可以直接用 Chrome 或 Edge 打开，无需起服务器。示例会真实生成长字段名冲突的 V8，导出 V5 后用清单恢复，并比较字典与全部观测。点选 `._` 可查看三次读数的原始字节，再点“模拟改动 1 字节”，确认引擎会拒绝恢复损坏的副本。可以换用自己的单表，或选择 V5 加配套 JSON。详见[离线页说明](docs/lab.md)。
+生成的 `work/TransferWeave.html` 可以直接用 Chrome 或 Edge 打开，无需起服务器。示例会真实生成长字段名冲突的 V8，导出 V5 后用清单恢复，并比较字典与全部观测。点选 `._` 可查看三次读数的原始字节，再点“模拟改动 1 字节”，确认引擎会拒绝恢复损坏的副本。可以换用自己的单表，或选择 V5 加配套 JSON。详见[离线页说明](docs/lab.md)。
 
 从源代码生成相同页面需要 Python 3.13 和主工具链。运行 `python tools/build_lab.py`，双击 `work/TransferWeave.html`。页面在本地运行编译后的 MoonBit 模块，不连接远程服务。
 
@@ -45,7 +57,18 @@ node tools/xpt.mjs view trial/back.xpt --options "@examples/filter.json"
 
 ## 嵌入 MoonBit
 
-本地模块名暂为 `local/transferweave`，尚未上架。完整示例在 [src/demo](src/demo/main.mbt)。在自己的 moon.pkg 中导入 `"local/transferweave" @x`，用 moon.work 引用解压后的项目。可用 `moon package` 和 `python tools/consumer.py` 验证独立下游。
+在现有 MoonBit 工程中安装并在目标包的 `moon.pkg` 导入。完整示例见 [src/demo](src/demo/main.mbt)。源码开发时可用 moon.work 指向本仓库，验证正式安装时请在独立目录执行。
+
+```sh
+moon update
+moon add yourenA1108/transferweave@0.3.1
+```
+
+```moonbit
+import {
+  "yourenA1108/transferweave" @x,
+}
+```
 
 ```moonbit
 fn select_pending(bytes : Bytes) -> Bytes raise @x.Fault {
@@ -67,10 +90,14 @@ fn select_pending(bytes : Bytes) -> Bytes raise @x.Fault {
 - `python tools/lines.py` 分文件统计 MoonBit 实现。统计排除测试、示例、空行、注释、接口文件及嵌入的 JS 表达式。
 - Python 3.13 的独立验证环境安装 `python -m pip install -r requirements-dev.txt`，执行 `python tools/oracle.py`。增加 `--nhanes` 会按需下载两份 CDC 公共数据到 work 并核对摘要。请先阅读 [数据使用说明](NOTICE.md)。
 - `python tools/recheck.py --nhanes` 在本地检查基础上增加独立读写、11 个上游样本及两份真实调查表，需先安装验证依赖。无需 CDC 数据时可用 `--external`。复用已核对的输入可指定 `--cache 路径`。
-- 所有命令与预期见 [复验记录](docs/verification.md)。[申报承诺与验收表](docs/commitments.md) 记录本地证据。
+- 所有命令与预期见 [复验记录](docs/verification.md)。[工程承诺与验收表](docs/commitments.md) 记录本地证据。
 
 ## 适用边界
 
 不读取 SAS7BDAT、CPORT、压缩数据、多成员归档或外部格式目录。编码需明确，默认 UTF-8。接受的命名和列宽是限定子集。V5 未记录行数且尾部可解释成多种行数时，请先用 `inspect` 并从交付清单取得准确行数。无法仅靠文件本身发现所有整行丢失。每个文件小于 2 GiB。适合单机统计数据交换。
 
 MIT 许可。现有生态已有 V5 读写，项目的核心贡献是 V8 扩展记录、可恢复的跨版本交付和原始字节核对。
+
+## 维护与来源
+
+由 [yourenA1108](https://github.com/yourenA1108) 单人维护。项目参考 SAS 公开记录布局独立实现，使用 AI 辅助开发。外部项目仅供技术调研或互操作性验证，具体分工和许可见 [NOTICE](NOTICE.md)。
