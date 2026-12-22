@@ -33,7 +33,7 @@
 * MoonXPT 额外走 `Reader::new` 和 `next_row`。以 17 字节分块，明确指定 3 行。第二列为 .A、1、._，字符字段按 UTF-8 原字节及空格填充核验。未测试该工具的中文解码界面。
 * TransferWeave 用配套 JSON 和同一份 V5 恢复 V8，三行字典及观测对比相同。将 North, bay 1 改成 North, bay 2 后，原清单无法通过 CRC 检查，目标文件不存在。CRC 用于发现意外改动，不能证明发送方身份。
 
-在 moonc 1.0.0-rc2 下安装 `requirements-dev.txt`，执行 `python tools/recheck.py` 和 `python tools/competitors.py`。对照归档先核对固定 SHA-256 与提交号，再编译所需源码。两份 V8 都必须命中明确版本错误，其他异常不能充当拒读证据。任何一个 V5 交接断言失败，脚本退出失败。
+在 moonc 1.0.0-rc2 下安装 `requirements-dev.txt`，执行 `python tools/recheck.py` 和 `python tools/competitors.py`。对照归档先核对提交号，并按相对路径和文件内容计算固定 SHA-256，再编译所需源码。GitHub 根据标签或提交号生成不同名称的顶层目录，校验只排除这一层目录名。两份 V8 都必须命中明确版本错误，其他异常不能充当拒读证据。任何一个 V5 交接断言失败，脚本退出失败。
 
 ## 独立价值与替代路线
 

@@ -2,6 +2,9 @@
 import argparse
 import ast
 import hashlib
+from functools import lru_cache
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
@@ -12,7 +15,8 @@ from oracle import ROOT, job, check, read
 PYRS = 'Roche/pyreadstat/59583c8441d1b0025177bd99e8b0b9b8421d1a8a/test_data/basic/'
 HAVEN = 'tidyverse/haven/464867bb038fe05016ad9adc93cb432aada30337/tests/testthat/sas/'
 XPORT = 'selik/xport/be3413cd13d07ecda2aed1e1143bc150028211ab/test/'
-SAS_R = 'cran/SASxport/667c25136fbf5eb4e0cb99fc534d457330f744d2/tests/'
+SAS_ROOT = 'cran/SASxport/667c25136fbf5eb4e0cb99fc534d457330f744d2/'
+SAS_R = SAS_ROOT + 'tests/'
 # The final column is an explicit, independently checked row count.
 # None denotes a multi-member library; 0 denotes a zero-column member.
 CASES = [
@@ -26,14 +30,44 @@ CASES = [
     (SAS_R, 'puromycin.xpt', 'c00a67e5fdd7ad9abe88a0957c648907636d96e8d901feb8c80d6329b0cc5e4e', 23),
     (SAS_R, 'xxx.xpt', 'a5be6fdeb399543c5581de1864de08b2bbd4847eb675586e554406a2e964eba0', 5),
     (SAS_R, 'datetime.xpt', '34831e4b21a9d1552f4de0c6b9bb188a8e5ea9424a0ea390e9d767bbb6135d67', None),
-    (SAS_R, 'test2.xpt', '477bae27bedb585309ca9d37baaafdc560919d9dc58334891635f07bd0c2990b', None),
+    (SAS_ROOT+'inst/extdata/', 'test2.xpt', '477bae27bedb585309ca9d37baaafdc560919d9dc58334891635f07bd0c2990b', None),
 ]
+
+@lru_cache(maxsize=4)
+def snapshot(repo, revision):
+    """One pinned archive per repository. Read only the requested data files."""
+    url = f'https://codeload.github.com/{repo}/zip/{revision}'
+    try:
+        with urlopen(url, timeout=60) as response:
+            data = response.read(32 * 1024 * 1024)
+    except OSError:
+        return None  # Raw downloads below still require the same pinned digest.
+    with ZipFile(BytesIO(data)) as archive:
+        check(archive.comment == revision.encode(), 'unexpected revision for '+repo)
+        directory = archive.namelist()[0].split('/')[0] + '/'
+        prefix = f'{repo}/{revision}/'
+        selected = {}
+        for path, name, digest, _ in CASES:
+            if not path.startswith(prefix):
+                continue
+            file = path.removeprefix(prefix) + name
+            entry = archive.getinfo(directory + file)
+            check(entry.file_size <= 200000, file + ' exceeds fixture size limit')
+            raw = archive.read(entry)
+            check(hashlib.sha256(raw).hexdigest() == digest, file + ' snapshot mismatch')
+            selected[file] = raw
+        return selected
 
 def fixture(prefix, name, digest, cache, work):
     path = cache / (prefix.split('/')[1] + '-' + name)
     if not path.exists():
-        with urlopen('https://raw.githubusercontent.com/' + prefix + name, timeout=60) as response:
-            data = response.read(200000)
+        owner, repo, revision, folder = prefix.split('/', 3)
+        archive = snapshot(owner + '/' + repo, revision)
+        if archive is None:
+            with urlopen('https://raw.githubusercontent.com/' + prefix + name, timeout=60) as response:
+                data = response.read(200001)
+        else:
+            data = archive[folder + name]
         check(hashlib.sha256(data).hexdigest() == digest, name + ' unexpected download')
         path.write_bytes(data)
     raw = path.read_bytes()

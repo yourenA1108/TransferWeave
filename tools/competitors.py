@@ -24,8 +24,8 @@ cases=[
   'read_xport_frame(b)','frame3.zip')]
 
 DIGESTS = {
-    'moonx.zip': '847a70d566f95edea778beff189f2255c9def332317f9eddc0a46c452c4e06ce',
-    'frame3.zip': 'b802d4cdf71f72e293e8a14a64414cbed0c3f04c147e4971a0552e5aa6bf8ba2',
+    'moonx.zip': '0bea512548e58145c3006f0261396d5b68bd1f2d8a360c5bf0930dd578599282',
+    'frame3.zip': '912ed48c083029e80530daf5924fc7fa2e5039adc6ad36fa34ab3c874e35edcb',
 }
 
 # These tests are injected into the two pinned readers. Their expected cells
@@ -92,6 +92,26 @@ def delivery(tmp):
     check(not refused.exists(),'published a damaged delivery')
     print('V8 -> V5 + manifest -> V8: 3 rows, .A and ._ retained; one-byte edit refused')
     return original,legacy
+
+def tree_digest(archive):
+    """Hash relative names and file bytes; GitHub can rename the ZIP root."""
+    entries={}
+    prefix=None
+    for info in archive.infolist():
+        head,slash,name=info.filename.partition('/')
+        if prefix is None:
+            prefix=head
+        check(slash and head==prefix and head, 'inconsistent snapshot root')
+        if info.is_dir():
+            continue
+        check(name not in entries and '\\' not in name and
+              all(part not in ('','.','..') for part in name.split('/')), 'invalid snapshot path')
+        entries[name]=info
+    digest=hashlib.sha256()
+    for name,info in sorted(entries.items()):
+        digest.update(name.encode('utf8')+b'\0')
+        digest.update(hashlib.sha256(archive.read(info)).digest())
+    return digest.hexdigest()
 
 def fixture(tmp,v):
     names=['long_shared_first','long_shared_second','txt'] if v==8 else ['FIRST','SECOND','TXT']
@@ -174,12 +194,12 @@ if __name__=='__main__':
                     data=response.read(64*1024*1024)
             else:
                 data=path.read_bytes()
-            check(hashlib.sha256(data).hexdigest()==DIGESTS[cache], 'snapshot digest differs: '+cache)
-            if not path.exists():
-                path.write_bytes(data)
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 if archive.comment.decode()!=sha:
                     raise ValueError('snapshot ID differs')
+                check(tree_digest(archive)==DIGESTS[cache], 'snapshot content differs: '+cache)
+                if not path.exists():
+                    path.write_bytes(data)
                 stage(tmp,archive,mod,dirs,body,files,legacy)
         for v,f in files.items():
             cmd=['node',str(root/'tools/xpt.mjs'),'verify',str(f)]
