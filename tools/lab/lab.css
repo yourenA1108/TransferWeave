@@ -63,9 +63,10 @@ aside .card{padding:22px}
 .verdict p{color:#c1dbd3}.verdict dl{padding:12px 0;margin:16px 0;border-block:1px solid #ffffff29}
 .verdict dl>div{display:flex;gap:6px;justify-content:space-between;line-height:2.1;font-size:13px}
 .verdict dd{color:#aaf0bd;font:15px/1.9 var(--mono)}
-#probe{width:100%;margin-top:15px;background:transparent;color:white;border:1px solid #87aca4;font-weight:500;padding:7px}
-#probe:hover{background:#ffffff14}
-#outcome{margin-top:12px;color:#c4ffcb}
+#probe,#mixup{width:100%;margin-top:15px;background:transparent;color:white;border:1px solid #87aca4;font-weight:500;padding:7px}
+#probe:hover,#mixup:hover{background:#ffffff14}
+#mixup{margin-top:7px}
+#outcome{overflow-wrap:anywhere;white-space:pre-wrap;margin-top:12px;color:#c4ffcb}
 #downloads{margin:10px 0}
 .exports a{font-size:14px;border-bottom:1px solid #edf1ec;padding:11px 0;gap:6px;font-weight:500}
 .exports a span{margin-left:auto;font:12px var(--mono);color:var(--dim)}.exports a b{font-size:17px;color:var(--teal)}

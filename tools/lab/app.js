@@ -20,7 +20,7 @@ function clear() {
   el('downloads').replaceChildren()
   el('workspace').hidden = true
   el('outcome').hidden = true
-  el('probe').disabled = false
+  el('probe').disabled = el('mixup').disabled = false
   model = manifest = null
   if(worker) worker.terminate()
 }
@@ -41,10 +41,10 @@ function launch(request,title) {
   worker.onerror = e => fail(e.message || '引擎启动失败，请使用新版 Chrome 或 Edge 打开本地文件。')
   worker.onmessage = ({data}) => {
     if(data.error) { fail(data.error); return }
-    if(data.refused) {
+    if(data.refused || data.mixup) {
       el('outcome').hidden = false
-      el('outcome').textContent = '已拒绝恢复改动后的副本。原文件保持不变。 '+data.refused
-      el('probe').disabled = false
+      el('outcome').textContent = data.mixup || '已拒绝恢复改动后的副本。原文件保持不变。 '+data.refused
+      el('probe').disabled = el('mixup').disabled = false
       return
     }
     try {
@@ -59,9 +59,14 @@ function launch(request,title) {
 }
 el('probe').onclick = () => {
   el('outcome').hidden=true
-  el('probe').disabled=true
+  el('probe').disabled=el('mixup').disabled=true
   const {file,start}=model.stages[1]
   worker.postMessage({probe:true,v5:file,start,manifest:model.manifest})
+}
+el('mixup').onclick = () => {
+  el('outcome').hidden=true
+  el('probe').disabled=el('mixup').disabled=true
+  worker.postMessage({mixup:true,reference:model.stages[0].file,v5:model.stages[1].file})
 }
 function loadExample(sample,title) {
   el('form').reset()
@@ -116,6 +121,7 @@ function render() {
   el('meta').textContent = fmt(d.rows)+' 行  ·  '+fields.length+' 列  ·  '+encoding.toUpperCase()+'  ·  '+fmt(stages[0].file.length)+' B (V8)'
   el('verdict').textContent=mode==='reference'?'与原件一致':'往返一致'
   el('members').textContent=stages.map(s=>s.schema.dataset).join(' → ')
+  el('mixup').hidden=mode!=='example'
   const notes=[]
   if(mode==='reference') notes.push('已将提供的原始 V8 与 V5 和清单恢复出的文件逐格比较。下载区保留本次输入的原件和交付文件。')
   if(mode==='upgrade') notes.push('已先将 V5 升为 V8。没有配套清单，无法推断以前的长名。')

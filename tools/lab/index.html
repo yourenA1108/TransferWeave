@@ -44,7 +44,8 @@
           <div class="seal"><span><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><div><h2 id="verdict">往返一致</h2><p id="checked"></p></div></div>
           <dl id="metrics"></dl>
           <p>核对字段、行序和观测字节。时间戳、系统标记与文件填充不参与判定。</p>
-          <button id="probe">模拟改动 1 字节</button><p id="outcome" role="status" hidden></p>
+          <button id="probe">模拟改动 1 字节</button>
+          <button id="mixup" hidden>模拟拿错清单</button><p id="outcome" role="status" hidden></p>
         </section>
         <section class="card exports"><h2>保存文件</h2><div id="downloads"></div><p id="crc" class="mono"></p><p>请将 V5 与 JSON 清单一起交付。CRC-32 用于发现文件误配或损坏，无法认证来源。</p></section>
       </aside>

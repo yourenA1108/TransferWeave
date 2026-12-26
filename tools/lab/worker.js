@@ -102,8 +102,34 @@ function evaluate({raw, sample, encoding, rows, pair, reference}) {
   return {mode,encoding:spec.encoding,stages,manifest,report:comparison.report}
 }
 
+// Change only the part of the sample member name beyond byte eight.
+// Verify that the actual V5 files match before demonstrating the mix-up.
+function mixup(reference,v5) {
+  const original=call({op:'inspect'},[reference]).value.schema.dataset
+  const other=original+' B'
+  const copy=call({op:'recode',dataset:other,sizing:'preserve'},[reference]).output
+  const alternative=call({op:'migrate'},[copy])
+  if (v5.length!==alternative.output.length || !v5.every((byte,i)=>byte===alternative.output[i])) {
+    throw Error('两份 V5 不同，无法演示相同短名。')
+  }
+  const side=JSON.stringify(alternative.value)
+  const wrong=restore(v5,side,false)
+  if (call({op:'inspect'},[wrong]).value.schema.dataset!==other) throw Error('未能重现清单误配。')
+  try {
+    call({op:'verify-delivery'},[v5,reference],side)
+  } catch(e) {
+    if (!e.message.includes('reference: schema differs at table (dataset)')) throw e
+    return '已拦截错配。两份 V5 逐字节相同，另一份清单也能通过文件校验，却会把「'+original+'」恢复成「'+other+'」。对照 V8 原件后发现表名不同。下载文件保持不变。'
+  }
+  throw Error('未检出错配清单。')
+}
+
 self.onmessage = ({data}) => {
   try {
+    if (data.mixup) {
+      self.postMessage({mixup:mixup(data.reference,data.v5)})
+      return
+    }
     if (data.probe) {
       // Structured cloning makes this a private copy of the downloadable V5.
       const {v5,start,manifest} = data
