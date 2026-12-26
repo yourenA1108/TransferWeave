@@ -6,19 +6,23 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
-[Mooncakes 0.3.3](https://mooncakes.io/docs/yourenA1108/transferweave@0.3.3) · [双工具链验证及离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
+[Mooncakes 0.3.4](https://mooncakes.io/docs/yourenA1108/transferweave@0.3.4) · [双工具链验证及离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
+
+## 两份 V5 一模一样，清单却拿错了
+
+假设 `Trial Visit A` 与 `Trial Visit B` 只有表名不同。迁移后两张表都叫 `TRIAL_VI`，V5 文件可以逐字节相同。两份清单各自有效，单靠文件校验无法判断应该还原哪一张。点击离线页的「模拟拿错清单」可复现。保留原始 V8 时，使用 [verify-delivery 或带 --against 的恢复](docs/usage.md#按原件验收)逐块核对字典和全部观测字节。发现差异立即退出，核验通过前不调用输出回调。
 
 ## 直接验证带空格的 V8 字段名
 
-0.3.3 支持 `a b`、`a_b`、`a-b` 同表共存，分配的 V5 短名依次是 `A_B1`、`A_B`、`A_B2`。恢复时逐列还原原名、标签和观测值。运行 `moon test src/variable_names_wbtest.mbt --target js`，或在离线页点击「含空格列名」。[查看七列样例、命令和独立读回结果](docs/v8-names.md)。
+0.3.4 支持 `a b`、`a_b`、`a-b` 同表共存，分配的 V5 短名依次是 `A_B1`、`A_B`、`A_B2`。恢复时逐列还原原名、标签和观测值。运行 `moon test src/variable_names_wbtest.mbt --target js`，或在离线页点击「含空格列名」。[查看七列样例、命令和独立读回结果](docs/v8-names.md)。
 
-0.3.3 同时支持 V8 扩展表名。选择交付 V5、配套 JSON 和原始 V8 后，离线页直接比较原件与实际恢复件。即使清单和 V5 配套，拿错批次时也会停止下载。[第三方写入的六列样本](docs/v8-names.md#独立写入再交给另一套软件读取)由 Python xport 生成，ReadStat 分别读回三个阶段的文件。
+0.3.4 同时支持 V8 扩展表名。选择交付 V5、配套 JSON 和原始 V8 后，离线页直接比较原件与实际恢复件。即使清单和 V5 配套，拿错批次时也会停止下载。[第三方写入的六列样本](docs/v8-names.md#独立写入再交给另一套软件读取)由 Python xport 生成，ReadStat 分别读回三个阶段的文件。
 
 ## 与已有 XPORT 读者的分工
 
 如果任务仅需读取 V5，已有 MoonBit 工具可以完成。这里处理的是交付给旧系统之后，怎样恢复原始 V8 字典，并证明哪些内容发生了变化。
 
-| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的 read_library 与 Reader | TransferWeave 0.3.3 |
+| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的 read_library 与 Reader | TransferWeave 0.3.4 |
 |---|---|---|---|
 | V5 对照文件 | 接受 | 接受 | 接受 |
 | V8 同前缀长名、长标签与日期格式 | 拒绝 LIBV8 | 拒绝该版本 | 读入，生成 V5 和配套清单，再恢复 V8 |
@@ -31,7 +35,7 @@
 
 ## SAS 兼容性
 
-0.3.3 使用有上游 SAS 导出记录的 V8 文件与原生表交叉验证，并按 SAS 论文示例逐字节检查 V5、V8、LABELV9 写出。安装验证依赖后执行 `python tools/sas_reference.py`。本机尚无授权 SAS 运行结果。请查看[证据、限制和双向实测入口](docs/sas.md)。
+0.3.4 使用有上游 SAS 导出记录的 V8 文件与原生表交叉验证，并按 SAS 论文示例逐字节检查 V5、V8、LABELV9 写出。安装验证依赖后执行 `python tools/sas_reference.py`。本机尚无授权 SAS 运行结果。请查看[证据、限制和双向实测入口](docs/sas.md)。
 
 ## 在浏览器里验证
 
@@ -43,7 +47,7 @@
 
 已测主工具链为 moonc `0.10.17+093cb8f9c`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
 
-**先运行 `python tools/recheck.py` 即可在两套工具链上复验。** 使用 Python 3.13。主工具链严格检查格式、接口与警告。1.0.0-rc2 会报告旧版语法弃用，脚本保留诊断并测试三个后端。[查看两个环境的差异](docs/verification.md)。以下为主工具链的分步命令。
+**在两套环境中分别运行 `python tools/recheck.py`。** 使用 Python 3.13。主工具链严格检查格式、接口与警告。1.0.0-rc2 会报告旧版语法弃用，脚本保留诊断并测试三个后端。[查看两个环境的差异](docs/verification.md)。以下为主工具链的分步命令。
 
 ```sh
 moon version --all
@@ -59,7 +63,8 @@ moon run src/demo
 mkdir trial
 node tools/xpt.mjs import examples/input.csv --options "@examples/import.json" --out trial/current.xpt
 node tools/xpt.mjs migrate trial/current.xpt --out trial/legacy.xpt
-node tools/xpt.mjs restore trial/legacy.xpt --dict trial/legacy.xpt.json --out trial/back.xpt
+node tools/xpt.mjs verify-delivery trial/legacy.xpt --dict trial/legacy.xpt.json --against trial/current.xpt
+node tools/xpt.mjs restore trial/legacy.xpt --dict trial/legacy.xpt.json --against trial/current.xpt --out trial/back.xpt
 node tools/xpt.mjs compare trial/current.xpt trial/back.xpt
 node tools/xpt.mjs view trial/back.xpt --options "@examples/filter.json"
 ```
@@ -68,13 +73,13 @@ node tools/xpt.mjs view trial/back.xpt --options "@examples/filter.json"
 
 ## 嵌入 MoonBit
 
-可先在仓库根目录执行 `python tools/consumer.py --registry`。它会新建独立项目，从 Mooncakes 安装 0.3.3，核对生产源码、测试、接口、清单及许可证，再用三个后端运行下游测试。需要联网，所在目录及上级不可包含 `moon.work`。
+可先在仓库根目录执行 `python tools/consumer.py --registry`。它会新建独立项目，从 Mooncakes 安装 0.3.4，核对生产源码、测试、接口、清单及许可证，再用三个后端运行下游测试。需要联网，所在目录及上级不可包含 `moon.work`。
 
 在现有 MoonBit 工程中安装并在目标包的 `moon.pkg` 导入。完整示例见 [src/demo](src/demo/main.mbt)。源码开发时可用 moon.work 指向本仓库，验证正式安装时请在独立目录执行。
 
 ```sh
 moon update
-moon add yourenA1108/transferweave@0.3.3
+moon add yourenA1108/transferweave@0.3.4
 ```
 
 ```moonbit

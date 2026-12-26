@@ -53,6 +53,21 @@ recode 的 edits 数组决定保留列及列序。省略时保留全部字段，
 {"target_encoding":"utf8","sizing":"compact","edits":["shipment_id",{"source":"warehouse","name":"warehouse_name","label":"库房名称","width":48}]}
 ```
 
+## 按原件验收
+
+`verify-delivery` 只读核验，无需创建恢复件。它要求交付的 V5、JSON 清单和独立保存的原始 V8，自动区分普通和分段清单。需要保存结果时，使用 `restore` 或 `unpack` 并带上 `--against`。这三个命令都使用 MoonBit 核心。下例沿用 README 中的 trial 文件。
+
+```sh
+node tools/xpt.mjs verify-delivery trial/legacy.xpt --dict trial/legacy.xpt.json --against trial/current.xpt
+node tools/xpt.mjs restore trial/legacy.xpt --dict trial/legacy.xpt.json --against trial/current.xpt --out trial/checked.xpt
+```
+
+成功返回 `reference_verified=true`。错表、错字典、错行数、损坏的载荷、任意字段的原始值字节变化均非零退出。观测差异报告原件的绝对字节偏移、行号和字段名，偏移与行号从 0 开始。文件系统时间戳和 XPORT 保留区不参与原件对比。原件默认按清单编码打开。原件缺少声明且尾部有歧义时，只能根据交付记录用 `--options` 显式传原件行数，例如 `{"rows":3}`。不会用待验证清单的行数代替独立证据。
+
+库入口 `Delivery::verify_against(source, reference)` 和 `Delivery::restore_checked_to(source, reference, sink)` 分别接受 V5 Source 和 V8 Table。`execute` 使用相同顺序的两个 Source。普通及分段交付均逐块读，典型块为 64 KiB，单行更宽时按整行处理。额外保留表头、字典、两个数据块及长字段重组空间。写出前预检完整数据，之后再读 V5 写出。两份输入在整个操作期间必须稳定。发生 I/O 故障须丢弃暂存结果。
+
+没有原件时，原有 `restore` 和 `unpack` 仅确认 V5 与清单配对。若两个批次的 V5 字节相同，需另有可信的来源记录或原件才能确认批次。见[对照测试](../src/reference_wbtest.mbt)。
+
 ## 合表、修订与对比
 
 先执行 README 的演示。以下两条命令均以 trial/current.xpt 为输入。第二条输出新文件。
@@ -71,6 +86,8 @@ node tools/xpt.mjs compare trial/current.xpt trial/revision.xpt
 - 键索引默认合计 100 万行和 64 MiB 编码后键字节。max_rows、max_key_bytes 可调，Map、对象和索引数组还有额外开销。禁止空键和重复键。复合字符键包含长度，数字采用原 IBM 字节补足八位，避免先经浮点近似合并。
 
 ## CSV 交接
+
+UTF-8 文件起始签名会被识别并跳过。若表头本身以 U+FEFF 开头，导出时对它加引号，以免重新导入时被当作签名。选项文件与清单须为有效 UTF-8，遇到损坏的字节序列会拒绝执行。
 
 `preflight` 和 `import` 读有表头 CSV。schema 传 inspect 的 schema 或 [简化定义](../examples/import.json)。顶层 encoding 指 CSV 编码，schema.encoding 指 XPT 编码。delimiter 取逗号、制表符或分号。支持 UTF-8 BOM、转义双引号、跨块带引号换行以及 LF 和 CRLF。拒绝重复列、缺列、残缺引号及多余字段。blank_missing 和 trim_end 默认关闭，可显式开启空数字转普通缺失、字符尾空格规范化。浮点文本按 binary64 解析，CSV 不能替代高精度十进制数据库。
 

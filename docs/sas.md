@@ -1,6 +1,6 @@
 # SAS 兼容性证据与未验证项
 
-2026-12-26，版本 0.3.2。[扩展名称专项测试](v8-names.md)使用合成样本。已有真实 SAS 导出样本的读取证据、原生表独立对照，以及官方打印记录的写出证据。本机没有找到可运行的 Base SAS，尚未取得 SAS 进程读回本项目产物的结果。
+2026-12-26，版本 0.3.4。[扩展名称专项测试](v8-names.md)使用合成样本。已有真实 SAS 导出样本的读取证据、原生表独立对照，以及官方打印记录的写出证据。本机没有找到可运行的 Base SAS，尚未取得 SAS 进程读回本项目产物的结果。
 
 ## 可复验的证据
 
@@ -11,6 +11,10 @@
 | SAS [V5/V6 论文](https://support.sas.com/content/dam/SAS/support/en/technical-papers/record-layout-of-a-sas-version-5-or-6-data-set-in-sas-transport-xport-format.pdf) 和 [V8/V9 论文](https://support.sas.com/content/dam/SAS/support/en/technical-papers/record-layout-of-a-sas-version-8-or-9-data-set-in-sas-transport-format.pdf) 的 LIST 输出 | 从 ZONE 和 NUMR 取每字节的高、低半字节，重组二进制记录，独立补齐文本头。核对普通缺失与 .A、日期值 18993、文本、长格式名。V5 升版再降版，V8 降版后再恢复。从偏移 640 至末尾逐字节等于重建输入，分别 480、480、560 字节 | 文本头按布局重建。前 640 字节不属于逐字节一致的结论，三份输入为从论文还原的样例 |
 
 以上 206 格只统计前两张表，和既有 corpus 样本有重叠，不能重复累计。原生表仅用于独立校核，库本身不支持 SAS7BDAT。支持传递格式引用，不实现 SAS 用户格式目录或格式化显示。
+
+## 0.3.4 验证范围
+
+参考文件脚本改用带原件的恢复，将纸面记录与样表纳入写出前核对。对 V5 参考文件先生成 V8 升版件，作为本次降版迁移的对照。准备商业 SAS 测试前，把两张输入的表名分别换成 WRONG，要求验证器在观测完全相同的情况下拒绝错误表名。另校验列类型、宽度以及 ReadStat 读到的列名和值。若在授权环境中运行，脚本还会对照 SAS 新建的 TWNAMES 原生表。准备步骤不能替代授权进程。
 
 ## 实际修复
 
