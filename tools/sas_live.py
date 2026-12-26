@@ -19,6 +19,8 @@ def check_file(path,modern):
     # Require all fields, exact row order, and both distinct missing tags.
     result=job('view',path,opts={'rows':3})
     fields=result['schema']['fields']
+    check(result['schema']['dataset'].upper()=='TWTEST','unexpected TWTEST member')
+    check([f['kind'] for f in fields]==['Numeric','Numeric','Character'],'wrong shipment types')
     check(result['schema']['version']==('V8' if modern else 'V5'),'wrong wire version')
     expected=['SHIPMENT_ID','SHIPMENT_STATUS','DEPOT'] if modern else ['SHIPMENT','SHIPMEN1','DEPOT']
     check([f['name'].upper() for f in fields]==expected,'unexpected column identity')
@@ -41,11 +43,14 @@ def prepare(folder):
     current=folder/'to_sas_v8.xpt'
     job('import',csv,opts={'schema':spec},out=first)
     job('migrate',first,out=legacy)
-    job('restore',legacy,dictionary=str(legacy)+'.json',out=current)
+    job('restore',legacy,'--against',first,dictionary=str(legacy)+'.json',out=current)
     check(first.read_bytes()==current.read_bytes(),'source round trip')
     check_file(current,True)
     check_file(legacy,False)
-    check(read(current)[0].shape==read(legacy)[0].shape==(3,3),'external input shape')
+    for path in (current,legacy):
+        values,meta=read(path)
+        check(values.shape==(3,3) and meta.table_name.upper()=='TWTEST','external shipment metadata')
+    check(read(legacy)[1].column_labels[0]==LABEL[:40].rstrip(),'legacy label prefix changed')
     names=['a b','a_b','a-b']
     source=folder/'names.csv'
     source.write_bytes(b'a b,a_b,a-b\r\n15,1001,.A\r\n-7,1002,._\r\n')
@@ -53,17 +58,38 @@ def prepare(folder):
     spec={'dataset':'TWNAMES','columns':[{'name':n,'kind':'numeric'} for n in names]}
     job('import',source,opts={'schema':spec},out=named)
     check_names(named)
+    # Negative controls only. Change just the member, leaving all values intact.
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        for origin, validate, member in [(current, lambda path: check_file(path,True),'TWTEST'),
+                                          (named,check_names,'TWNAMES')]:
+            wrong=Path(tmp)/(member+'.xpt')
+            job('recode',origin,opts={'dataset':'WRONG'},out=wrong)
+            try:
+                validate(wrong)
+            except AssertionError as e:
+                check(str(e)=='unexpected '+member+' member','wrong refusal: '+str(e))
+            else:
+                raise AssertionError('wrong '+member+' member accepted')
+    print('TWTEST and TWNAMES metadata controls: same cells, wrong members rejected')
     shutil.copyfile(ROOT/'tools/sas_roundtrip.sas',folder/'run.sas')
 
 def check_names(path):
     view=job('view',path,opts={'rows':2})
     expected=['A B','A_B','A-B']
     check(view['schema']['version']=='V8','expected V8 names fixture')
+    check(view['schema']['dataset'].upper()=='TWNAMES','unexpected TWNAMES member')
+    check([(f['kind'],f['width']) for f in view['schema']['fields']]==[('Numeric',8)]*3,
+          'TWNAMES type or width changed')
     check([f['name'].upper() for f in view['schema']['fields']]==expected,'SAS names changed')
     check([r['values'] for r in view['data']]==[
         [['Number',15],['Number',1001],['Missing','A']],
         [['Number',-7],['Number',1002],['Missing','_']]],'SAS named cells changed')
-    check([n.upper() for n in read(path)[0].columns]==expected,'ReadStat disagrees on names')
+    values,meta=read(path)
+    check(meta.table_name.upper()=='TWNAMES','ReadStat disagrees on member')
+    check([n.upper() for n in values.columns]==expected,'ReadStat disagrees on names')
+    check(values.shape==(2,3) and values.iloc[:,:2].values.tolist()==[[15,1001],[-7,1002]]
+          and values.iloc[:,2].isna().all(),'ReadStat disagrees on values')
+    return values
 
 def verify_log(log):
     for marker in ('TW_VERIFIED classic.twtest','TW_VERIFIED recent.twtest','TW_VERIFIED recent.twnames'):
@@ -91,7 +117,11 @@ def execute(folder,sas):
         check_file(path,modern)
         result=read(path)[0]
         same(result.set_axis(expected.columns,axis=1),expected)
-    check_names(folder/'from_sas_names.xpt')
+    named=check_names(folder/'from_sas_names.xpt')
+    native_names=next(p for p in (folder/'source').iterdir() if p.name.lower()=='twnames.sas7bdat')
+    expected_names=rs.read_sas7bdat(str(native_names),disable_datetime_conversion=True)[0]
+    check([n.upper() for n in expected_names.columns]==['A B','A_B','A-B'],'native member columns')
+    same(named.set_axis(expected_names.columns,axis=1),expected_names)
     (folder/'verified.json').write_text(json.dumps({'sas':version,'rows':3,'names_rows':2,
         'checked':['V5','LABELV9','VALIDVARNAME=ANY']}),'utf8')
     print('SAS live two-way verification PASS',version)
