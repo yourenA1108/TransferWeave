@@ -104,7 +104,8 @@ def exchange(source, rows, tmp):
     legacy=Path(str(prefix)+'.old')
     after=Path(str(prefix)+'.back')
     delivery=job('migrate',before,opts=hints,out=legacy)
-    job('restore',legacy,dictionary=str(legacy)+'.json',out=after)
+    restored=job('restore',legacy,'--against',before,opts=hints,dictionary=str(legacy)+'.json',out=after)
+    check(restored['reference_verified'],'reference check '+source.name)
     check(job('compare',before,after,opts={'inputs':[hints,{}]})['identical'],'round trip '+source.name)
     return view,legacy,after,delivery['dictionary']
 

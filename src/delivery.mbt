@@ -172,11 +172,17 @@ pub fn Table::deliver(
 }
 
 ///|
-pub fn Delivery::restore_to(
-  self : Delivery,
-  source : Source,
-  sink : (Bytes) -> Unit raise Fault,
-) -> Schema raise Fault {
+fn Delivery::original_schema(self : Delivery) -> Schema {
+  match self.payload {
+    Direct(d) => d.original
+    Segmented(d) => d.original
+  }
+}
+
+///|
+/// A successful file check is necessary but not sufficient: two original
+/// tables can yield identical V5 bytes after shortening labels and names.
+fn Delivery::bind_file(self : Delivery, source : Source) -> Table raise Fault {
   require(
     source.size == self.file.bytes,
     "manifest",
@@ -187,20 +193,152 @@ pub fn Delivery::restore_to(
     "manifest",
     "file CRC differs from delivery",
   )
-  // The manifest identifies one emitted table. An in-band header prefix
-  // can be a legitimate text field. Keep row, schema and payload checks.
+  // An in-band MEMBER signature may be a legitimate text field.
   match self.payload {
-    Direct(d) => {
-      let t = d.bind(source, single_dataset=true)
-      t.restore_to(d, sink)
-      layout(d.original).snapshot()
-    }
-    Segmented(d) => {
-      let t = d.bind(source, single_dataset=true)
-      t.unpack_to(d, sink)
-      layout(d.original).snapshot()
+    Direct(d) => d.bind(source, single_dataset=true)
+    Segmented(d) => d.bind(source, single_dataset=true)
+  }
+}
+
+///|
+fn Delivery::write_bound(
+  self : Delivery,
+  legacy : Table,
+  sink : (Bytes) -> Unit raise Fault,
+) -> Schema raise Fault {
+  match self.payload {
+    Direct(d) => legacy.restore_to(d, sink)
+    Segmented(d) => legacy.unpack_to(d, sink)
+  }
+  layout(self.original_schema()).snapshot()
+}
+
+///|
+pub fn Delivery::restore_to(
+  self : Delivery,
+  source : Source,
+  sink : (Bytes) -> Unit raise Fault,
+) -> Schema raise Fault {
+  self.write_bound(self.bind_file(source), sink)
+}
+
+///|
+/// Report the first differing field and the absolute offset in the V8
+/// reference. Never include the cell contents in an error.
+fn Table::check_wire(
+  self : Table,
+  index : Int32,
+  expected : BytesView,
+  actual : BytesView,
+) -> Unit raise Fault {
+  if expected == actual {
+    return
+  }
+  let l = self.plan()
+  for i, field in l.meta.fields {
+    let start = l.offsets[i]
+    for j in start..<(start + field.width) {
+      if expected[j] != actual[j] {
+        let name = Json(field.name).stringify()
+        reject(
+          "reference",
+          "observation differs at row \{index}, column \{name}",
+          at=self.position(index) + j,
+        )
+      }
     }
   }
+  reject("reference", "row widths disagree")
+}
+
+///|
+/// Verify the bytes that would be restored, not just the values visible
+/// through Double. Read corresponding blocks of whole rows on both sides.
+/// Packed rows are at least as wide as the original, so the V5 block also
+/// bounds the reference read. At most one joined row is kept at a time.
+fn Delivery::checked_file(
+  self : Delivery,
+  source : Source,
+  reference : Table,
+) -> Table raise Fault {
+  let expected = self.original_schema()
+  require(
+    reference.plan().meta.version == V8,
+    "reference",
+    "expected an original V8 table",
+  )
+  require(
+    reference.rows == self.rows(),
+    "reference",
+    "row count differs from original",
+  )
+  if reference.plan().meta != expected {
+    let changes = reference.schema().differences(expected)
+    if !changes.is_empty() {
+      let first = changes[0]
+      let where_ = if first.field == "" {
+        "table"
+      } else {
+        Json(first.field).stringify()
+      }
+      reject("reference", "schema differs at \{where_} (\{first.attribute})")
+    }
+    reject("reference", "schema differs from original")
+  }
+  let legacy = self.bind_file(source)
+  let plan_ = legacy.plan()
+  legacy.blocks(0, legacy.rows, 65536, (first, block) => {
+    let count = block.length() / legacy.width
+    let raw = reference.directory.source.read(
+      reference.position(first),
+      count * reference.width,
+    )
+    let base = legacy.position(first)
+    for k in 0..<count {
+      let p = k * legacy.width
+      let q = k * reference.width
+      let cell = block[p:p + legacy.width]
+      let row = raw[q:q + reference.width]
+      match self.payload {
+        Direct(_) => {
+          plan_.validate_raw(cell, base + p)
+          reference.check_wire(first + k, row, cell)
+        }
+        Segmented(d) => {
+          let obs : Observation = { plan_, pos: base + p, raw: cell, }
+          let joined = d.join_row(obs, reference.width)
+          reference.check_wire(first + k, row, joined[:])
+        }
+      }
+    }
+    true
+  })
+  legacy
+}
+
+///|
+/// Validate the V5 file and manifest against an independently supplied
+/// original V8 table. Checks schema, row order and raw observation bytes.
+/// No output file or full-size reconstructed table is needed.
+pub fn Delivery::verify_against(
+  self : Delivery,
+  source : Source,
+  reference : Table,
+) -> Unit raise Fault {
+  ignore(self.checked_file(source, reference))
+}
+
+///|
+/// Like restore_to, but verify the entire delivery against the original
+/// before invoking the sink. Both sources must stay stable throughout.
+pub fn Delivery::restore_checked_to(
+  self : Delivery,
+  source : Source,
+  reference : Table,
+  sink : (Bytes) -> Unit raise Fault,
+) -> Schema raise Fault {
+  let legacy = self.checked_file(source, reference)
+  self.write_bound(legacy, sink)
 }
 
 ///|

@@ -267,18 +267,49 @@ pub fn execute(
     )
     return import_job(p, sources[0], op == "preflight", sink)
   }
-  if op == "restore" || op == "unpack" {
-    require(sources.length() == 1, "inputs", "restore expects one source")
+  if op == "restore" || op == "unpack" || op == "verify-delivery" {
+    let verify = op == "verify-delivery"
+    require(
+      sources.length() == 2 || (!verify && sources.length() == 1),
+      "inputs",
+      "expected a V5 delivery and optionally its V8 reference, required for verification",
+    )
     guard dictionary is Some(s) else {
       reject("dictionary", "supply a migration dictionary")
     }
-    p.done()
     let delivery = Delivery::parse(s)
     require(
-      delivery.segmented() == (op == "unpack"),
+      verify || delivery.segmented() == (op == "unpack"),
       "manifest",
       "wrong restore mode",
     )
+    if sources.length() == 2 {
+      let spec = p.input(delivery.original_schema().encoding)
+      p.done()
+      let directory = spec.open(sources[1])
+      require(
+        directory.layout_.meta.version == V8,
+        "reference",
+        "expected an original V8 table",
+      )
+      let rows = spec.rows
+      let reference = directory.bind(rows?)
+      if verify {
+        delivery.verify_against(sources[0], reference)
+        return {
+          "rows": Json(delivery.rows()),
+          "segmented": Json(delivery.segmented()),
+          "reference_verified": true,
+        }
+      }
+      let meta = delivery.restore_checked_to(sources[0], reference, sink)
+      return {
+        "rows": Json(delivery.rows()),
+        "schema": Json(meta),
+        "reference_verified": true,
+      }
+    }
+    p.done()
     let meta = delivery.restore_to(sources[0], sink)
     return { "rows": Json(delivery.rows()), "schema": Json(meta) }
   }

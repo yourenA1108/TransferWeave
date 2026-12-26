@@ -186,9 +186,11 @@ pub struct Delivery {
 pub fn Delivery::dictionary(Self) -> Json
 pub fn Delivery::manifest(Self) -> Json
 pub fn Delivery::parse(String) -> Self raise Fault
+pub fn Delivery::restore_checked_to(Self, Source, Table, (Bytes) -> Unit raise Fault) -> Schema raise Fault
 pub fn Delivery::restore_to(Self, Source, (Bytes) -> Unit raise Fault) -> Schema raise Fault
 pub fn Delivery::rows(Self) -> Int32
 pub fn Delivery::segmented(Self) -> Bool
+pub fn Delivery::verify_against(Self, Source, Table) -> Unit raise Fault
 
 pub(all) struct Dictionary {
   revision : Int32

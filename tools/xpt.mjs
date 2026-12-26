@@ -5,7 +5,7 @@ import { run } from '../_build/js/release/build/bridge/bridge.js'
 
 const [action, ...args] = process.argv.slice(2)
 const files = []
-let options = '{}', out, dict
+let options = '{}', out, dict, against
 const staged = [], published = [], inputs = []
 function readMetadata(name) {
   const raw = fs.readFileSync(name)
@@ -40,8 +40,8 @@ function write(file,b) {
 }
 try {
   if (!action || action==='--help') {
-    console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path]')
-    console.log('import preflight inspect verify sparse profile preview revise count view csv-audit csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
+    console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path] [--against original-v8.xpt]')
+    console.log('import preflight inspect verify verify-delivery sparse profile preview revise count view csv-audit csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
   } else {
     const seen = new Set()
     while (args.length) {
@@ -52,12 +52,18 @@ try {
       const v=argument(a)
       if (a==='--out') out=v
       else if (a==='--dict') dict=v
+      else if (a==='--against') against=v
       else if (a==='--options') options=v.startsWith('@') ? readMetadata(v.slice(1)) : v
       else throw Error('unknown flag '+a)
     }
     const writes=['import','revise','pack','unpack','csv','select','migrate','restore','upgrade','recode','append','join'].includes(action)
     if (writes !== Boolean(out)) throw Error(writes ? '--out required' : 'unexpected --out')
-    if ((['restore','unpack'].includes(action)) !== Boolean(dict)) throw Error(['restore','unpack'].includes(action) ? '--dict required' : 'unexpected --dict')
+    const delivery=['restore','unpack','verify-delivery'].includes(action)
+    if (delivery !== Boolean(dict)) throw Error(delivery ? '--dict required' : 'unexpected --dict')
+    if (against && !delivery) throw Error('unexpected --against')
+    if (delivery && files.length!==1) throw Error('supply one V5 file and use --against for the original V8')
+    if (action==='verify-delivery' && !against) throw Error('--against required')
+    if (against) files.push(against)
     const opts=options.trim()
     if (!opts.startsWith('{') || !opts.endsWith('}')) throw Error('expected options object')
     const inner=opts.slice(1,-1).trim()

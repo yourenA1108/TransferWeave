@@ -47,7 +47,9 @@ def verify(folder):
     check([col['name'] for col in info['schema']['fields']] == NAMES, 'wrong source names')
     check(info['schema']['fields'][0]['label'] == LABEL, 'lost source LABELV8')
     job('migrate', source, out=old)
-    job('restore', old, dictionary=str(old) + '.json', out=back)
+    proof = job('verify-delivery', old, '--against', source, dictionary=str(old) + '.json')
+    check(proof['reference_verified'] and proof['rows'] == len(ROWS), 'independent source verification')
+    job('restore', old, '--against', source, dictionary=str(old) + '.json', out=back)
     for path in (source, old, back):
         legacy = path == old
         data, metadata = read(path)

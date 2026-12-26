@@ -72,6 +72,11 @@ fn check() -> Unit raise @x.Fault {
   let b=@x.encode(s,[[Number(42.0),Text("warehouse")],[Missing('B'),Text("unknown")]])
   let t=@x.open_table(b)
   let (legacy,d)=t.migrate()
+  let delivery=t.deliver(_=>())
+  delivery.verify_against(@x.Source::bytes(legacy),t)
+  let mut checked=0
+  ignore(delivery.restore_checked_to(@x.Source::bytes(legacy),t,c=>checked+=c.length()))
+  if checked!=b.length(){abort("checked delivery length")}
   let old=d.bind(@x.Source::bytes(legacy))
   let r=@x.open_table(old.restore(d))
   if !@x.compare(t,r).identical(){abort("round trip")}

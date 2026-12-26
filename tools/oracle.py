@@ -246,6 +246,24 @@ def rejection_cases(d):
     old=d/'orders5.xpt'
     job('migrate',src,out=old)
     manifest=str(old)+'.json'
+    unedited=d/'same-shape.xpt'
+    job('import',raw,opts=schema,out=unedited)
+    refuse('restore',old,'--against',unedited,dictionary=manifest,error='row 0, column "price"')
+    refuse('restore',old,'--against',old,dictionary=manifest,error='expected an original V8')
+    job('verify-delivery',old,dictionary=manifest,error='--against required')
+    job('verify-delivery',old,'--against',src,dictionary=manifest,out=dest,error='unexpected --out')
+    job('verify-delivery',old,'--against',unedited,dictionary=manifest,error='reference')
+    check(not dest.exists() and not list(d.glob('.transferweave-*')),'unexpected verification output')
+    # V5 files can be identical even though their original member names differ.
+    for suffix in ('A','B'):
+        spec={'schema':dict(schema['schema'],dataset='Trial Visit '+suffix)}
+        v8=d/(suffix+'8.xpt')
+        job('import',raw,opts=spec,out=v8)
+        job('migrate',v8,out=d/(suffix+'5.xpt'))
+    check((d/'A5.xpt').read_bytes()==(d/'B5.xpt').read_bytes(),'expected V5 alias collision')
+    refuse('restore',d/'A5.xpt','--against',d/'A8.xpt',dictionary=d/'B5.xpt.json',error='dataset')
+    job('verify-delivery',d/'A5.xpt','--against',d/'A8.xpt',dictionary=d/'A5.xpt.json')
+    print('Byte-identical V5 deliveries, wrong original member rejected with zero output PASS')
     broken=bytearray(old.read_bytes())
     broken[-1]^=1
     bad=d/'wrong.xpt'
@@ -279,7 +297,9 @@ def workflows(d):
     job('pack',wide,out=packed)
     check(read(packed)[0].shape==(3,5),'external segmented V5 shape')
     new=d/'wide-restored.xpt'
-    job('unpack',packed,dictionary=str(packed)+'.json',out=new)
+    proof=job('verify-delivery',packed,'--against',wide,dictionary=str(packed)+'.json')
+    check(proof['reference_verified'] and proof['segmented'],'verify packed input')
+    job('unpack',packed,'--against',wide,dictionary=str(packed)+'.json',out=new)
     check(job('compare',wide,new)['identical'],'segment restore')
     stack=d/'append.xpt'
     job('append',small,g,opts={'alignment':'union','source_column':'SourceNo'},out=stack)
@@ -365,7 +385,10 @@ def nhanes(d,cache):
     job('migrate',joined,out=legacy)
     same(read(legacy)[0].set_axis(got.columns,axis=1),got)
     restored=d/'full.xpt'
-    job('restore',legacy,dictionary=str(legacy)+'.json',out=restored)
+    proof=job('verify-delivery',legacy,'--against',joined,dictionary=str(legacy)+'.json')
+    check(proof['reference_verified'] and proof['rows']==9254,'NHANES source verification')
+    job('restore',legacy,'--against',joined,dictionary=str(legacy)+'.json',out=restored)
+    print('NHANES original vs delivery: 9254 rows verified before output')
     check(job('compare',joined,restored)['identical'],'joined round trip')
     print('joined V8 -> V5 -> V8: schema and all observation bytes preserved')
 
