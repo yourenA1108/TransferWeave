@@ -4,6 +4,7 @@
 
 | 材料 | 使用与分发 |
 |---|---|
+| [Python xport 3.6.1](https://pypi.org/project/xport/3.6.1/) | MIT。仅在独立测试中调用记录编码接口写入自设的虚构数据，未移植或打包第三方库。 |
 | SAS 2021 年 10 月 [V5/V6](https://support.sas.com/content/dam/SAS/support/en/technical-papers/record-layout-of-a-sas-version-5-or-6-data-set-in-sas-transport-xport-format.pdf) 及 [V8/V9](https://support.sas.com/content/dam/SAS/support/en/technical-papers/record-layout-of-a-sas-version-8-or-9-data-set-in-sas-transport-format.pdf) 技术说明 | 只参考文件布局与数值规则。未在源码包和离线页中收录 C 子程序、PDF 或示例文件 |
 | [MoonBit core](https://github.com/moonbitlang/core) | 工具链自带标准库，Apache-2.0 及其 NOTICE 所列来源。源码包不含编译产物。另行生成的单文件离线页内含项目 MIT、所用 core 版本的 Apache-2.0 LICENSE 和完整 NOTICE，可在页脚展开查看。未捆绑编译器 |
 | [ReadStat](https://github.com/WizardMac/ReadStat) MIT 与 [pyreadstat](https://github.com/Roche/pyreadstat) 1.3.8 Apache-2.0 | 外部读写参照。仅在 Python 验证环境安装，不移植、不打包 |
