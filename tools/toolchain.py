@@ -1,4 +1,4 @@
-"""Keep the 0.3.1 release compiler strict while testing newer compiler syntax separately."""
+"""Keep the release compiler strict while testing newer compiler syntax separately."""
 import re
 import subprocess
 

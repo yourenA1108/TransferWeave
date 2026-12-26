@@ -30,6 +30,10 @@ sample = {
     'csv':read(root/'examples/input.csv'),
     'spec':json.loads(read(root/'examples/import.json'))
 }
+names = {
+    'csv':read(root/'examples/names.csv'),
+    'spec':json.loads(read(root/'examples/names.json'))
+}
 licenses = '\n\n'.join([
     'TransferWeave '+version(root), read(root/'LICENSE'),
     'MoonBit core '+version(core)+' · https://github.com/moonbitlang/core',
@@ -47,6 +51,7 @@ parts = {
     'WORKER': read(web/'worker.js'),
     'ENGINE': embed(bridge.encode('utf8')),
     'SAMPLE': script_value(sample),
+    'NAMES': script_value(names),
     'LICENSE': html.escape(licenses),
     'VERSION': html.escape(version(root))
 }

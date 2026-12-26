@@ -63,11 +63,13 @@ el('probe').onclick = () => {
   const {file,start}=model.stages[1]
   worker.postMessage({probe:true,v5:file,start,manifest:model.manifest})
 }
-el('reset').onclick = () => {
+function loadExample(sample,title) {
   el('form').reset()
   el('rows').disabled=el('encoding').disabled=false
-  launch({sample},'Shipments.xpt')
+  launch({sample},title)
 }
+el('reset').onclick = () => loadExample(sample,'Shipments.xpt')
+el('names').onclick = () => loadExample(namesSample,'Names.xpt')
 el('select').onclick = () => el('open').showModal()
 el('close').onclick = () => el('open').close()
 el('json').onchange = () => {
@@ -133,7 +135,9 @@ function render() {
     el('mapping').append(tr)
   })
   el('mapcount').textContent=fields.length+' 列 → '+d.legacy.fields.length+' 列 → '+stages[2].schema.fields.length+' 列'
-  el('reason').textContent=(collision?'多个字段的前 8 个字符重名，已分配不同短名。':'')+'悬停查看标签。原始名称与标签保存在 JSON 清单中。'
+  const extended=fields.some(f=>!/^[a-z_][a-z_0-9]*$/i.test(f.name))
+  const reason=extended?'含空格或特殊字符的名称映射为 V5 短名。原有合法短名优先保留。':(collision?'多个字段的前 8 个字符重名，已分配不同短名。':'')
+  el('reason').textContent=reason+'悬停查看标签。原始名称与标签保存在 JSON 清单中。'
   el('crc').textContent='V5 · CRC-32  '+manifest.file.crc32.toUpperCase()
   for(const [title,suffix,data] of [['起始 V8','.source.xpt',stages[0].file],['交付 V5','.legacy.xpt',stages[1].file],['配套清单','.legacy.xpt.json',new TextEncoder().encode(model.manifest)],['恢复 V8','.restored.xpt',stages[2].file]]) {
     const a=node('a',title)

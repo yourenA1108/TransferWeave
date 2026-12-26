@@ -46,10 +46,27 @@ def prepare(folder):
     check_file(current,True)
     check_file(legacy,False)
     check(read(current)[0].shape==read(legacy)[0].shape==(3,3),'external input shape')
+    names=['a b','a_b','a-b']
+    source=folder/'names.csv'
+    source.write_bytes(b'a b,a_b,a-b\r\n15,1001,.A\r\n-7,1002,._\r\n')
+    named=folder/'names_v8.xpt'
+    spec={'dataset':'TWNAMES','columns':[{'name':n,'kind':'numeric'} for n in names]}
+    job('import',source,opts={'schema':spec},out=named)
+    check_names(named)
     shutil.copyfile(ROOT/'tools/sas_roundtrip.sas',folder/'run.sas')
 
+def check_names(path):
+    view=job('view',path,opts={'rows':2})
+    expected=['A B','A_B','A-B']
+    check(view['schema']['version']=='V8','expected V8 names fixture')
+    check([f['name'].upper() for f in view['schema']['fields']]==expected,'SAS names changed')
+    check([r['values'] for r in view['data']]==[
+        [['Number',15],['Number',1001],['Missing','A']],
+        [['Number',-7],['Number',1002],['Missing','_']]],'SAS named cells changed')
+    check([n.upper() for n in read(path)[0].columns]==expected,'ReadStat disagrees on names')
+
 def verify_log(log):
-    for marker in ('TW_VERIFIED classic.twtest','TW_VERIFIED recent.twtest'):
+    for marker in ('TW_VERIFIED classic.twtest','TW_VERIFIED recent.twtest','TW_VERIFIED recent.twnames'):
         check(re.search('^'+re.escape(marker)+r'\s*$',log,re.M|re.I),marker+' missing')
     version=re.search(r'^TW_FINISHED\s+(\S+)',log,re.M)
     check(version is not None,'missing SAS release')
@@ -74,7 +91,9 @@ def execute(folder,sas):
         check_file(path,modern)
         result=read(path)[0]
         same(result.set_axis(expected.columns,axis=1),expected)
-    (folder/'verified.json').write_text(json.dumps({'sas':version,'rows':3,'checked':['V5','LABELV9']}),'utf8')
+    check_names(folder/'from_sas_names.xpt')
+    (folder/'verified.json').write_text(json.dumps({'sas':version,'rows':3,'names_rows':2,
+        'checked':['V5','LABELV9','VALIDVARNAME=ANY']}),'utf8')
     print('SAS live two-way verification PASS',version)
 
 if __name__=='__main__':

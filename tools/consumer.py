@@ -44,7 +44,8 @@ with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
             members=z.namelist()
             if not members:
                 raise ValueError('empty moon package: extract the source outside a parent Git ignored directory')
-            required = {'LICENSE','README.md','NOTICE.md','moon.mod','examples/input.csv','examples/import.json'}
+            required = {'LICENSE','README.md','NOTICE.md','moon.mod'}
+            required.update('examples/'+p.name for p in (root/'examples').iterdir() if p.is_file() and p.suffix in {'.csv','.json'})
             for base in ['src','tools','docs']:
                 for path in (root/base).rglob('*'):
                     if path.suffix in {'.mbt','.mbti','.pkg','.md','.mjs','.js','.css','.html','.py','.sas'}:

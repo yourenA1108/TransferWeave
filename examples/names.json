@@ -1,0 +1,14 @@
+{
+  "schema": {
+    "dataset": "Names",
+    "columns": [
+      {"name":"a b","kind":"numeric","label":"Original field with an embedded space in its name"},
+      {"name":"a_b","kind":"numeric"},
+      {"name":"a-b","kind":"numeric"},
+      {"name":"a  b","kind":"numeric"},
+      {"name":" 仓库名","kind":"character","width":16},
+      {"name":"3 %","kind":"numeric"},
+      {"name":"net,kg","kind":"numeric"}
+    ]
+  }
+}

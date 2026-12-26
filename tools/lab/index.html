@@ -15,7 +15,7 @@
 <main class="wrap">
   <div class="line hero">
     <div><h1>XPORT 文件往返验证</h1><p>将 V8 转成 V5，用配套字典恢复长字段名，逐行核对原始数据。</p></div>
-    <div class="buttons"><button id="reset">载入示例</button><button class="primary" id="select"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg>打开本地文件</button></div>
+    <div class="buttons"><button id="reset">长名冲突</button><button id="names">含空格列名</button><button class="primary" id="select"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg>打开本地文件</button></div>
   </div>
   <section id="notice" role="status" aria-live="polite">正在启动 MoonBit 引擎…</section>
   <div id="workspace" hidden>
@@ -66,6 +66,7 @@
 <script>
 'use strict'
 const sample = @@SAMPLE@@
+const namesSample = @@NAMES@@
 @@APP@@
 </script>
 </body>
