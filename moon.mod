@@ -1,6 +1,6 @@
 name = "yourenA1108/transferweave"
 
-version = "0.3.4"
+version = "0.3.5"
 
 repository = "https://github.com/yourenA1108/TransferWeave"
 

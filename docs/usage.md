@@ -2,7 +2,7 @@
 
 ## 输入、输出与错误
 
-构建 `moon build --target js --release --deny-warn`，再执行 `node tools/xpt.mjs 动作 输入文件... --options "@选项.json"`。选项也可传内联 JSON 对象。选项文件使用 UTF-8，根对象省略 op。每次运行只输出一个 JSON 结果。出错时进程非零退出并在标准错误显示原因。compare 正常完成但发现差异时仍返回 0，脚本应检查 identical。
+构建 `moon build --target js --release --deny-warn`，再执行 `node tools/xpt.mjs 动作 输入文件... --options "@选项.json"`。选项也可传内联 JSON 对象。选项文件使用 UTF-8，根对象省略 op。每次运行只输出一个 JSON 结果。出错时进程非零退出并在标准错误显示原因。compare 默认返回 0 并报告是否一致。脚本可检查 identical 或显式加 `--fail-on-difference`。
 
 输出文件通过 `--out 新路径` 指定，父目录须存在。工具在同目录暂存数据，再通过文件系统硬链接建立新文件名，拒绝覆盖旧文件。请使用支持硬链接的 NTFS 或常规 Linux 文件系统。进程异常终止或断电时可能留下临时目录或未配对的文件。多文件发布无法保证跨文件原子性，接收端应先验证配套清单。
 
@@ -35,7 +35,7 @@
 - `view` 可加 `{"wire_detail":true}`，每行的 rounded_hex 按字段名列出有舍入的 IBM 原值。Node 24 命令行保留可精确存入 Double 的大整数十进制数字。其他 JSON 读者若自动转浮点仍可能舍入，长编号优先存字符列。
 - 表上的数字筛选在浮点数相等时检查原始有效位。字面量代表传入的 binary64。独立 Value.matches 只比较已解码的值，无法复原被舍去的位。
 - `profile` 的 rounded_key_hex 和频数项的 rounded_hex 区分预览值相同的分组与类别。integral_count 仍指解为双精度后的整数数目，exact_integral_count 按 IBM 原值判断。均值、极值和标准差仍使用双精度。
-- `compare` 的 different_values 保留原有双精度语义。rounded_differences 统计解码相同但原数值不等的格数，属于 different_bytes 的子集。纯补宽、正负零不会计入此项。严格验收请检查 identical，不能只看 different_values。
+- `compare` 对双精度显示不同的数再检查精确容差。超过容差时计入 different_values。rounded_differences 统计解码相同但原数值不等的格数，属于 different_bytes 的子集。纯补宽、正负零不会计入此项。严格验收请检查 identical，不能只看 different_values。
 
 ## 版本交付
 
@@ -84,6 +84,18 @@ node tools/xpt.mjs compare trial/current.xpt trial/revision.xpt
 - join 需要两个文件及唯一 keys。mode 默认 both，拒绝未匹配键，另有 inner、left、full。设置 right_prefix 处理同名非键列，indicator 写匹配来源。示例 `{"keys":["SEQN"],"mode":"left","indicator":"origin"}`。两侧编码必须一致。
 - compare 默认按顺序，设置 keys 则按唯一键。samples 限制差异样本，absolute 与 relative 对普通数值生效，容差内变化仍影响 identical。仅比较同名同类型字段的观测，列新增、删除、改名和类型变化在 schema_changes 单列。different_bytes 是字节内容有差别的单元格数。unmatched 行单计。
 - 键索引默认合计 100 万行和 64 MiB 编码后键字节。max_rows、max_key_bytes 可调，Map、对象和索引数组还有额外开销。禁止空键和重复键。复合字符键包含长度，数字采用原 IBM 字节补足八位，避免先经浮点近似合并。
+
+## 对比结果与字节位置
+
+`compare` 默认发现差异也会正常返回。用于自动验收时，可加 `--fail-on-difference`，只对 compare 有效。结果完全一致时退出码为 0，完成对比且 `identical=false` 时为 2，两种情况都输出 JSON。文件无法解析、参数错误等失败返回 1。该选项不放宽容差，也不忽略行序或字典变化。下例在 README 的 trial 目录已准备好后运行。
+
+```sh
+node tools/xpt.mjs compare trial/current.xpt trial/back.xpt --fail-on-difference
+```
+
+若希望定位原始文件中的字节，另用 `--options` 传 `{"wire_detail":true,"samples":20}`。新增的 `locations` 与 `report.samples` 按位置一一对应。`within_cell` 是该格的首个不同字节下标，`left_offset`、`right_offset` 是文件绝对偏移，均从 0 开始。`left_byte`、`right_byte` 给出十进制字节。短侧字段若已结束，该侧没有偏移和值，不能把下一列算入。行缺失、两侧原始字节相同而解码值不同的情况返回空位置。字典差异仍在 `schema_changes`，纯行序变化见 `moved_rows`。只记录样本上限以内的位置，未取样的格仍参与计数。库入口为 `compare_with_offsets`，定位过程复用已经读取的行。
+
+绝对容差和相对容差按 API 的 binary64 参数取值。对显示值不同的两个数，使用未舍入的 IBM 值计算绝对差。满足绝对差不超过 absolute，或绝对差不超过 relative 乘两者绝对值的较大值，才计入 `within_tolerance`。显示值相同但 IBM 原值不同的情况仍计入 `rounded_differences`。特殊缺失码不使用容差。任何字节差异均会让 `identical` 为假。
 
 ## CSV 交接
 
