@@ -146,16 +146,18 @@ def test(browser, folder):
     require(download(1,'kept5.xpt').read_bytes()==names5.read_bytes(),'replaced supplied V5')
     require(download(2,'kept.json').read_bytes()==names_side.read_bytes(),'replaced supplied manifest')
     upload(old,side,reference=drifted,error='第 1 行')
+    offset=drift.index(b'HEADER RECORD*******OBSV8')+80+7
+    require(f'原件 {offset}，恢复件 {offset}' in at('#notice').inner_text(),'wrong offset')
     upload(old,side,reference=named,error='原始 V8 与恢复结果不符')
     upload(old,side,reference=old,error='原件必须是 V8')
     print('V8 names, source vs restored including IBM low bits and different table, paired restore and CLI PASS')
     # The UI preview stops at row 8 and column 32. Compare past both edges.
-    def batch(tag, last):
+    def batch(tag, last, prefix=8):
         csv=folder/(tag+'.csv')
         source=folder/(tag+'.xpt')
         names=['id'+str(i) for i in range(33)]
         spec={'dataset':'Batch 2','columns':[{'name':n,'kind':'numeric'} for n in names]}
-        data=[','.join(names)]+[','.join(['1']*33)]*8+[','.join(['1']*32+[last])]
+        data=[','.join(names)]+[','.join(['1']*33)]*prefix+[','.join(['1']*32+[last])]
         csv.write_text('\n'.join(data)+'\n','utf8')
         cli('import',csv,options=json.dumps({'schema':spec}),out=source)
         return source
@@ -163,7 +165,9 @@ def test(browser, folder):
     legacy=folder/'batch5.xpt'
     cli('migrate',valid,out=legacy)
     upload(legacy,Path(str(legacy)+'.json'),reference=wrong,error='第 9 行，列名「id32」')
-    print('Wrong batch outside preview, row 9 / column 33 refused PASS')
+    upload(legacy,Path(str(legacy)+'.json'),reference=batch('shorter','1',7),error='恢复件从第 9 行起多出数据')
+    require('第 0 行' not in at('#notice').inner_text(),'invalid zero row')
+    print('Wrong batch outside preview, accurate file offsets and short reference refused PASS')
     if args.visit:
         visit=args.visit
         upload(visit/'visit5.xpt',visit/'visit5.xpt.json',reference=visit/'visit8.xpt')

@@ -40,7 +40,7 @@ function write(file,b) {
 }
 try {
   if (!action || action==='--help') {
-    console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path] [--against original-v8.xpt]')
+    console.log('node tools/xpt.mjs <action> input.xpt ... [--options JSON|@file] [--out path] [--dict path] [--against original-v8.xpt] [--fail-on-difference]')
     console.log('import preflight inspect verify verify-delivery sparse profile preview revise count view csv-audit csv select lookup compare join append plan migrate restore pack unpack upgrade widths recode')
   } else {
     const seen = new Set()
@@ -49,6 +49,10 @@ try {
       if (!a.startsWith('--')) { files.push(a); continue }
       if (seen.has(a)) throw Error('duplicate '+a)
       seen.add(a)
+      if (a==='--fail-on-difference') {
+        if (action!=='compare') throw Error('only compare supports --fail-on-difference')
+        continue
+      }
       const v=argument(a)
       if (a==='--out') out=v
       else if (a==='--dict') dict=v
@@ -111,6 +115,7 @@ try {
       published.push(f.name)
     }
     console.log(result)
+    if (seen.has('--fail-on-difference') && !response.result.identical) process.exitCode=2
   }
 } catch(e) {
   for (const name of published) fs.unlinkSync(name)

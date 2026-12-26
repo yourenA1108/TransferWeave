@@ -312,6 +312,25 @@ def rejection_cases(d):
     unedited=d/'same-shape.xpt'
     job('import',raw,opts=schema,out=unedited)
     refuse('restore',old,'--against',unedited,dictionary=manifest,error='row 0, column "price"')
+    # Keep normal compare usable by scripts and make strict exit status opt-in.
+    flag='--fail-on-difference'
+    for other,code in [(unedited,2),(src,0)]:
+        result=subprocess.run(['node',str(ROOT/'tools/xpt.mjs'),'compare',src,other,flag,
+                               '--options','{"wire_detail":true}'],cwd=ROOT,capture_output=True,encoding='utf8')
+        check(result.returncode==code,('strict compare status',code,result.stderr))
+        report=json.loads(result.stdout)
+        check(report['identical']==(code==0),'status disagrees with report')
+        if code==2:
+            expected={'within_cell':7,'left_offset':start+15,'right_offset':start+15,
+                      'left_byte':1,'right_byte':0}
+            check(report['locations']==[expected],'wrong low bit position')
+        else:
+            check(report['locations']==[],'unchanged cells have no address')
+    ordinary=job('compare',src,unedited)
+    check(not ordinary['identical'] and 'locations' not in ordinary,'compare compatibility')
+    job('verify',src,flag,error='only compare supports')
+    job('compare',src,unedited,flag,flag,error='duplicate')
+    print('Strict compare: equal 0, changed 2, original byte offsets and default mode PASS')
     refuse('restore',old,'--against',old,dictionary=manifest,error='expected an original V8')
     job('verify-delivery',old,dictionary=manifest,error='--against required')
     job('verify-delivery',old,'--against',src,dictionary=manifest,out=dest,error='unexpected --out')

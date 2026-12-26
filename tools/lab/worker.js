@@ -84,11 +84,19 @@ function evaluate({raw, sample, encoding, rows, pair, reference}) {
   const back = supplied ? supplied.back : restore(v5,manifest,wide)
   const fresh = {encoding:spec.encoding, single_dataset:true, rows:delivery.dictionary.rows}
   if (back.byteLength > 16 * 1024 * 1024) throw Error('恢复文件超过本页重新导入上限，请使用命令行。')
-  const comparison = call({op:'compare',inputs:[spec,fresh]},[raw,back]).value
+  const comparison = call({op:'compare',inputs:[spec,fresh],wire_detail:true},[raw,back]).value
   if (!comparison.identical) {
     const r = comparison.report
     const hit = r.samples[0]
-    const detail = hit ? '首个差异在第 '+(hit.left_row+1)+' 行，列名「'+hit.column+'」。' : ''
+    const point = comparison.locations[0]
+    let detail = ''
+    if (hit?.category==='added') detail = '恢复件从第 '+(hit.right_row+1)+' 行起多出数据。'
+    else if (hit?.category==='removed') detail = '原件从第 '+(hit.left_row+1)+' 行起缺少对应行。'
+    else if (hit) detail = '首个单元格差异在第 '+(hit.left_row+1)+' 行，列名「'+hit.column+'」。'
+    if (point) {
+      const address = n=>n==null?'字段已结束':String(n)
+      detail += '字节偏移从 0 开始，原件 '+address(point.left_offset)+'，恢复件 '+address(point.right_offset)+'。'
+    }
     const title = supplied ? '原始 V8 与恢复结果不符。' : '往返结果存在差异。'
     throw Error(title+'字段或表属性差异 '+r.schema_changes.length+' 项，字节不同 '+r.different_bytes+' 格，未配对行 '+(r.left_only+r.right_only)+' 行。'+detail+'已停用下载。')
   }

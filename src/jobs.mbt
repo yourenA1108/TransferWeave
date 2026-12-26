@@ -65,7 +65,27 @@ fn multiple_job(
   match op {
     "compare" => {
       let options = p.comparison()
+      let detail = p.flag("wire_detail")
       p.done()
+      if detail {
+        let (d, locations) = compare_with_offsets(
+          tables[0],
+          tables[1],
+          options~,
+        )
+        return {
+          "identical": Json(d.identical()),
+          "report": Json(d),
+          "locations": Json::array(
+            locations.map(point => {
+              match point {
+                Some(hit) => Json(hit)
+                None => Json::null()
+              }
+            }),
+          ),
+        }
+      }
       let d = compare(tables[0], tables[1], options~)
       { "identical": Json(d.identical()), "report": Json(d) }
     }

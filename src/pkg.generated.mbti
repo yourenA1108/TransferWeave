@@ -17,6 +17,8 @@ pub fn column_edit(String, name? : String, label? : String, width? : Int32, form
 
 pub fn compare(Table, Table, options? : Comparison) -> Difference raise Fault
 
+pub fn compare_with_offsets(Table, Table, options? : Comparison) -> (Difference, Array[WireChange?]) raise Fault
+
 pub fn comparison(keys? : Array[String], absolute? : Double, relative? : Double, samples? : Int32, max_rows? : Int32, max_key_bytes? : Int32) -> Comparison
 
 pub fn csv_options(encoding? : Encoding, delimiter? : Char, block? : Int32, max_record? : Int32, max_fields? : Int32) -> CsvOptions
@@ -630,6 +632,14 @@ pub(all) struct WidthReport {
   required : Int32
   output_width : Int32
   widest_row : Int32?
+} derive(Eq, ToJson, @debug.Debug)
+
+pub(all) struct WireChange {
+  within_cell : Int32
+  left_offset : Int32?
+  right_offset : Int32?
+  left_byte : Int32?
+  right_byte : Int32?
 } derive(Eq, ToJson, @debug.Debug)
 
 pub struct Writer {

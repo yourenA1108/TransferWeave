@@ -265,7 +265,48 @@ fn Comparison::near(
 }
 
 ///|
+/// First differing byte of a sampled cell. Indices are zero based.
+/// A null side means that the shorter field ends before this byte.
+pub(all) struct WireChange {
+  within_cell : Int32
+  left_offset : Int32?
+  right_offset : Int32?
+  left_byte : Int32?
+  right_byte : Int32?
+} derive(Eq, ToJson, @debug.Debug)
+
+///|
+fn wire_change(
+  a : Observation,
+  u : Int32,
+  b : Observation,
+  v : Int32,
+) -> WireChange? {
+  let left = a.cell(u)
+  let right = b.cell(v)
+  let mut k = 0
+  while k < left.length() && k < right.length() && left[k] == right[k] {
+    k += 1
+  }
+  if k == left.length() && k == right.length() {
+    return None
+  }
+  let (left_offset, left_byte) = if k < left.length() {
+    (Some(a.pos + a.plan_.physical[u] + k), Some(left[k].to_int()))
+  } else {
+    (None, None)
+  }
+  let (right_offset, right_byte) = if k < right.length() {
+    (Some(b.pos + b.plan_.physical[v] + k), Some(right[k].to_int()))
+  } else {
+    (None, None)
+  }
+  Some({ within_cell: k, left_offset, right_offset, left_byte, right_byte, })
+}
+
+///|
 priv struct Counter {
+  locations : Array[WireChange?]?
   options : Comparison
   pairs : Pairs
   samples : Array[CellDifference]
@@ -287,6 +328,9 @@ fn Counter::absent(self : Counter, i : Int32, j : Int32) -> Unit {
     self.removed += 1
   }
   if self.samples.length() < self.options.samples {
+    if self.locations is Some(xs) {
+      xs.push(None)
+    }
     self.samples.push({
       left_row: i,
       right_row: j,
@@ -340,6 +384,9 @@ fn Counter::pair(
       "value"
     }
     if self.samples.length() < self.options.samples {
+      if self.locations is Some(xs) {
+        xs.push(wire_change(a, u, b, v))
+      }
       self.samples.push({
         left_row: i,
         right_row: j,
@@ -455,9 +502,33 @@ pub fn compare(
   right : Table,
   options~ : Comparison = comparison(),
 ) -> Difference raise Fault {
+  compare_tables(left, right, options, None)
+}
+
+///|
+/// Return one location per sample without another file read. No location
+/// exists for an absent row or for equal bytes decoded in different encodings.
+pub fn compare_with_offsets(
+  left : Table,
+  right : Table,
+  options~ : Comparison = comparison(),
+) -> (Difference, Array[WireChange?]) raise Fault {
+  let locations = []
+  let result = compare_tables(left, right, options, Some(locations))
+  (result, locations)
+}
+
+///|
+fn compare_tables(
+  left : Table,
+  right : Table,
+  options : Comparison,
+  locations : Array[WireChange?]?,
+) -> Difference raise Fault {
   options.validate()
   let pairs = compare_layouts(left.plan(), right.plan())
   let counter : Counter = {
+    locations,
     options,
     pairs,
     samples: [],

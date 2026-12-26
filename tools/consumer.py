@@ -98,6 +98,8 @@ fn check() -> Unit raise @x.Fault {
   let u=@x.open_table(changed)
   if u.count(@x.query(filter=Check("k",Greater,Number(15.0))))!=1 {abort("lost precision in filter")}
   if @x.compare(@x.open_table(a),u).rounded_differences!=1 {abort("hidden change")}
+  let (_,points)=@x.compare_with_offsets(@x.open_table(a),u)
+  if points.length()!=1 || points[0].unwrap().right_offset!=Some(start+15) {abort("wrong byte position")}
   if u.profile(@x.query(),options=@x.profile_options(group_by=["k"])).groups.length()!=2 {abort("group collapse")}
   println("consumer PASS")
 }
