@@ -223,6 +223,12 @@ def rejection_cases(d):
         job(*args,out=dest,**kw)
         check(not dest.exists() and not Path(str(dest)+'.json').exists(),'published on error')
         check(not list(d.glob('.transferweave-*')),'staging leak')
+    # Node's permissive UTF-8 reader used to replace an invalid byte with
+    # U+FFFD, silently changing a valid-looking V8 member name.
+    raw.write_bytes(b'id,price\r\n1,15\r\n')
+    invalid=d/'broken-options.json'
+    invalid.write_bytes(json.dumps(schema).encode().replace(b'"T"', b'"A\xffB"'))
+    refuse('import',raw,'--options','@'+str(invalid),error='invalid UTF-8 metadata')
     raw.write_bytes(b'id,price\r\n9007199254740993,15\r\n')
     refuse('import',raw,opts=schema,error='precision')
     raw.write_bytes(b'id,price\r\n1,15\r\n2,15\r\n')

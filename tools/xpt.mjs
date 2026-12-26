@@ -7,6 +7,14 @@ const [action, ...args] = process.argv.slice(2)
 const files = []
 let options = '{}', out, dict
 const staged = [], published = [], inputs = []
+function readMetadata(name) {
+  const raw = fs.readFileSync(name)
+  try {
+    return new TextDecoder('utf-8', {fatal:true}).decode(raw)
+  } catch {
+    throw Error('invalid UTF-8 metadata: ' + name)
+  }
+}
 function argument(flag) {
   const arg = args.shift()
   if (!arg || arg.startsWith('--')) throw Error('missing argument for ' + flag)
@@ -44,7 +52,7 @@ try {
       const v=argument(a)
       if (a==='--out') out=v
       else if (a==='--dict') dict=v
-      else if (a==='--options') options=v.startsWith('@') ? fs.readFileSync(v.slice(1),'utf8') : v
+      else if (a==='--options') options=v.startsWith('@') ? readMetadata(v.slice(1)) : v
       else throw Error('unknown flag '+a)
     }
     const writes=['import','revise','pack','unpack','csv','select','migrate','restore','upgrade','recode','append','join'].includes(action)
@@ -55,7 +63,7 @@ try {
     const inner=opts.slice(1,-1).trim()
     // Preserve duplicate keys and numeric literals for the strict MoonBit parser.
     const request='{"op":'+JSON.stringify(action)+(inner ? ','+inner : '')+'}'
-    const dictionary=dict ? fs.readFileSync(dict,'utf8') : ''
+    const dictionary=dict ? readMetadata(dict) : ''
     for (const name of files) {
       const fd=fs.openSync(name,'r')
       inputs.push(fd)

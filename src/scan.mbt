@@ -198,7 +198,10 @@ pub fn Table::project(self : Table, q : Query) -> Bytes raise Fault {
 
 ///|
 fn csv_quote(s : String, delimiter : Char) -> String {
-  if s.contains_char(delimiter) ||
+  // An unquoted U+FEFF at the beginning of the first header is a CSV BOM.
+  // Quote it so it survives reordering, with or without a real file BOM.
+  if s.has_prefix("\ufeff") ||
+    s.contains_char(delimiter) ||
     s.contains_char('"') ||
     s.contains_char('\r') ||
     s.contains_char('\n') {

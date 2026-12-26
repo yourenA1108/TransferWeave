@@ -124,7 +124,11 @@ pub fn Delivery::parse(s : String) -> Delivery raise Fault {
   )
   let file = read_fingerprint(p.required("file"))
   let mapping = read_fingerprint(p.required("mapping"))
-  let segmented = p.flag("segmented")
+  let segmented = match p.required("segmented") {
+    True => true
+    False => false
+    _ => reject("manifest", "expected boolean delivery mode")
+  }
   let raw = p.required("dictionary")
   p.done()
   let payload : Payload = if segmented {
