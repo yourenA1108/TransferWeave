@@ -214,6 +214,69 @@ def exact_order(d):
         check(job('lookup',f,opts={'keys':['id'],'values':[n]})['values'][0][1]==n,'ID lookup')
     print('CLI large integer tokens preserved in view, sparse and lookup')
 
+def tolerance_oracle(d):
+    """Independent exact rational values for 2..8 byte IBM cells."""
+    from fractions import Fraction
+    from random import Random
+    rng = Random(20261227)
+    widths = [2, 3, 4, 5, 6, 7, 8, 8]
+    names = ['n'+str(i) for i in range(len(widths))]
+    spec = {'dataset':'Limits','columns':[
+        {'name':name,'kind':'numeric','width':w} for name,w in zip(names,widths)]}
+    csv = d/'limits.csv'
+    csv.write_text(','.join(names)+'\n'+('0,0,0,0,0,0,0,0\n'*128),'ascii')
+    left, right = d/'limits-a.xpt', d/'limits-b.xpt'
+    job('import', csv, opts={'schema':spec}, out=left)
+    a = bytearray(left.read_bytes())
+    b = a.copy()
+    pos = a.index(b'HEADER RECORD*******OBSV8')+80
+    cases = {}
+    def number(x):
+        mantissa = int.from_bytes(x[1:],'big')
+        return (-1 if x[0]&128 else 1)*mantissa*Fraction(16)**((x[0]&127)-64-2*(len(x)-1))
+    def cell(w):
+        return bytes([rng.randrange(256),rng.randrange(16,256)]) + rng.randbytes(w-2)
+    for i in range(128):
+        for j,(name,w) in enumerate(zip(names,widths)):
+            x,y = cell(w),cell(w)
+            if i < 32:
+                # Borders of 1.0 absolute and 0.5 relative at both signs.
+                sign = (i%2)<<7
+                x = bytes([65+sign,240])+bytes(w-2)
+                x = x[:-1]+bytes([x[-1]+i//2])
+                y = bytes([65+sign,224 if j%2==0 else 120])+bytes(w-2)
+            elif i < 64:
+                y = x[:-1]+bytes([x[-1]^1])
+            elif i < 80:
+                y = bytes([128 if i%2 else 0])+bytes(w-1)
+            cases[i,name] = (number(x),number(y),x==y)
+            a[pos:pos+w], b[pos:pos+w] = x,y
+            pos+=w
+    left.write_bytes(a)
+    right.write_bytes(b)
+    limits = [(0,0),(1,0),(0,0.5),(0,1),(0.1,0.01),(2.0**-260,2.0**-55),(2.0**250,0)]
+    for absolute, relative in limits:
+        expected={}
+        rounded=0
+        for key,(x,y,same_bytes) in cases.items():
+            if same_bytes:
+                continue
+            if float(x)==float(y):
+                rounded += int(x!=y)
+                expected[key]='representation'
+            elif abs(x-y)<=max(Fraction(absolute),Fraction(relative)*max(abs(x),abs(y))):
+                expected[key]='tolerance'
+            else:
+                expected[key]='value'
+        result=job('compare',left,right,opts={'absolute':absolute,'relative':relative,'samples':len(cases)})
+        report=result['report']
+        got={(s['left_row'],s['column']):s['category'] for s in report['samples']}
+        check(got==expected and len(report['samples'])==len(expected),('cell tolerances',absolute,relative))
+        check(not result['identical'] and report['rounded_differences']==rounded
+              and report['within_tolerance']==list(expected.values()).count('tolerance')
+              and report['different_values']==list(expected.values()).count('value'),'tolerance counts')
+    print('IBM tolerance oracle:',len(cases)*len(limits),'cells, widths 2..8, 7 limit pairs PASS')
+
 def rejection_cases(d):
     schema={'schema':{'dataset':'T','columns':[{'name':'id','kind':'numeric'},
                                                {'name':'price','kind':'numeric'}]}}
@@ -405,6 +468,7 @@ if __name__=='__main__':
         extended_names(d)
         rejection_cases(d)
         exact_order(d)
+        tolerance_oracle(d)
         workflows(d)
         if args.nhanes:
             args.cache.mkdir(parents=True,exist_ok=True)

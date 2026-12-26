@@ -191,15 +191,77 @@ fn cell_hex(cell : BytesView) -> String {
 }
 
 ///|
-fn Comparison::near(self : Comparison, x : Value, y : Value) -> Bool {
-  match (x, y) {
-    (Number(a), Number(b)) => {
-      let scale = if a.abs() > b.abs() { a.abs() } else { b.abs() }
-      let distance = (a - b).abs()
-      distance <= self.absolute || distance <= scale * self.relative
-    }
-    _ => false
+/// Compare nonnegative integers multiplied by powers of two without
+/// rounding either side. Align exponents only for tolerance requests.
+fn scaled_le(
+  a : @bigint.BigInt,
+  power_a : Int32,
+  b : @bigint.BigInt,
+  power_b : Int32,
+) -> Bool {
+  if power_a >= power_b {
+    a << (power_a - power_b) <= b
+  } else {
+    a <= b << (power_b - power_a)
   }
+}
+
+///|
+/// Use the actual finite, nonnegative binary64 limit supplied to the API.
+/// For subnormal limits there is no implicit leading bit.
+fn binary_limit(value : Double) -> (@bigint.BigInt, Int32) {
+  let bits = value.reinterpret_as_int64()
+  let exponent = (bits >> 52).to_int() & 2047
+  let fraction = bits & 0x000fffffffffffffL
+  if exponent == 0 {
+    (@bigint.BigInt::from_int64(fraction), -1074)
+  } else {
+    (
+      @bigint.BigInt::from_int64(fraction | 0x0010000000000000L),
+      exponent - 1075,
+    )
+  }
+}
+
+///|
+/// Precondition: both cells have been decoded and checked as numbers.
+/// Their magnitudes are M * 2^(4*(e-64) - 8*(width-1)). Retain all 56
+/// mantissa bits and align the two values before subtraction, including
+/// opposite signs and the case where one magnitude is extremely small.
+fn Comparison::near(
+  self : Comparison,
+  x : Value,
+  y : Value,
+  left : BytesView,
+  right : BytesView,
+) -> Bool {
+  if (self.absolute == 0.0 && self.relative == 0.0) ||
+    !(x is Number(_) && y is Number(_)) {
+    return false
+  }
+  let a_pow = 4 * ((left[0].to_int() & 127) - 64) - 8 * (left.length() - 1)
+  let b_pow = 4 * ((right[0].to_int() & 127) - 64) - 8 * (right.length() - 1)
+  let common = if a_pow < b_pow { a_pow } else { b_pow }
+  let a = @bigint.BigInt::from_octets(left[1:]) << (a_pow - common)
+  let b = @bigint.BigInt::from_octets(right[1:]) << (b_pow - common)
+  let (large, small) = if a >= b { (a, b) } else { (b, a) }
+  let distance = if ((left[0].to_int() ^ right[0].to_int()) & 128) == 0 {
+    large - small
+  } else {
+    large + small
+  }
+  if self.absolute > 0.0 {
+    let (m, p) = binary_limit(self.absolute)
+    if scaled_le(distance, common, m, p) {
+      return true
+    }
+  }
+  if self.relative > 0.0 {
+    let (m, p) = binary_limit(self.relative)
+    // Cancel the shared power of two on both sides.
+    return scaled_le(distance, 0, large * m, p)
+  }
+  false
 }
 
 ///|
@@ -270,7 +332,7 @@ fn Counter::pair(
         self.rounded += 1
       }
       "representation"
-    } else if self.options.near(x, y) {
+    } else if self.options.near(x, y, a.cell(u), b.cell(v)) {
       self.tolerated += 1
       "tolerance"
     } else {
