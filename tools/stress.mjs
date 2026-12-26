@@ -64,4 +64,27 @@ for(let i=0;i<2500;i++){
   }
 }
 console.log('2500 deterministic mutations, no trap or out-of-range read; controlled errors:',rejected)
+// Count actual host callback reads (including headers and final padding probes).
+// Run the same input in physical order and with a unique key.
+const sequential=make(25000,8)
+for (const keys of [[],['id']]) {
+  const calls=[0,0]
+  let peak=0
+  globalThis.transferWeaveHost={
+    sizes:[sequential.length,sequential.length],
+    read(i,pos,n) {
+      assert.ok((i===0 || i===1) && pos>=0 && n>0 && pos+n<=sequential.length)
+      calls[i]++
+      peak=Math.max(peak,n)
+      return sequential.slice(pos,pos+n)
+    },
+    send(){throw Error('compare emitted a file')}
+  }
+  const result=JSON.parse(run(JSON.stringify({op:'compare',keys}),2,'',false))
+  assert.ok(result.ok && result.result.identical,result.error)
+  assert.equal(result.result.report.compared_rows,25000)
+  console.log(JSON.stringify({comparison:keys.length?'keyed':'ordered',rows:25000,calls,peak}))
+  assert.ok(peak<=65536)
+  assert.ok(calls.every(n=>n<=40),'comparison issued too many reads')
+}
 delete globalThis.transferWeaveHost

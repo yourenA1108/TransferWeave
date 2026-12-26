@@ -355,6 +355,66 @@ fn Counter::pair(
 }
 
 ///|
+/// Read contiguous whole rows in pairs. Each side has its own stride and
+/// absolute offset. Rows wider than 64 KiB are handled one at a time.
+fn Counter::paired_run(
+  self : Counter,
+  left : Table,
+  right : Table,
+  first : Int32,
+  other : Int32,
+  count : Int32,
+) -> Unit raise Fault {
+  let width = if left.width > right.width { left.width } else { right.width }
+  let capacity = if width > 65536 { 1 } else { 65536 / width }
+  let mut done = 0
+  while done < count {
+    let remaining = count - done
+    let take = if remaining < capacity { remaining } else { capacity }
+    let lp = left.position(first + done)
+    let rp = right.position(other + done)
+    let a = left.directory.source.read(lp, take * left.width)
+    let b = right.directory.source.read(rp, take * right.width)
+    for k in 0..<take {
+      let u = k * left.width
+      let v = k * right.width
+      self.pair(
+        { plan_: left.plan(), pos: lp + u, raw: a[u:u + left.width], },
+        { plan_: right.plan(), pos: rp + v, raw: b[v:v + right.width], },
+        first + done + k,
+        other + done + k,
+      )
+    }
+    done += take
+  }
+}
+
+///|
+/// The unmatched tail is known from the row bounds. Only materialize
+/// as many individual samples as the caller requested.
+fn Counter::tail(
+  self : Counter,
+  first : Int32,
+  stop : Int32,
+  on_left : Bool,
+) -> Unit {
+  let mut i = first
+  while i < stop && self.samples.length() < self.options.samples {
+    if on_left {
+      self.absent(i, -1)
+    } else {
+      self.absent(-1, i)
+    }
+    i += 1
+  }
+  if on_left {
+    self.removed += stop - i
+  } else {
+    self.added += stop - i
+  }
+}
+
+///|
 fn Counter::finish(self : Counter) -> Difference {
   {
     schema_changes: self.pairs.changes,
@@ -412,15 +472,9 @@ pub fn compare(
   }
   if options.keys.is_empty() {
     let n = if left.rows < right.rows { left.rows } else { right.rows }
-    for i in 0..<n {
-      counter.pair(left.observation(i), right.observation(i), i, i)
-    }
-    for i in n..<left.rows {
-      counter.absent(i, -1)
-    }
-    for j in n..<right.rows {
-      counter.absent(-1, j)
-    }
+    counter.paired_run(left, right, 0, 0, n)
+    counter.tail(n, left.rows, true)
+    counter.tail(n, right.rows, false)
   } else {
     let matched = match_rows(
       left,
@@ -429,11 +483,22 @@ pub fn compare(
       options.max_rows,
       options.max_key_bytes,
     )
-    for i, j in matched.left {
+    let mut i = 0
+    while i < matched.left.length() {
+      let j = matched.left[i]
       if j < 0 {
         counter.absent(i, -1)
+        i += 1
       } else {
-        counter.pair(left.observation(i), right.observation(j), i, j)
+        // Only coalesce increasing adjacent pairs. Preserve left-hand
+        // order and exact right-row IDs through reorderings and gaps.
+        let mut length = 1
+        while i + length < matched.left.length() &&
+              matched.left[i + length] == j + length {
+          length += 1
+        }
+        counter.paired_run(left, right, i, j, length)
+        i += length
       }
     }
     for j, i in matched.right {
