@@ -139,8 +139,13 @@ pub fn migration_plan(s : Schema, rows : Int32) -> Dictionary raise Fault {
   )
   let changes = []
   let names = aliases(source.meta)
-  let dataset = abbreviated(s.dataset.to_upper(), Ascii, 8)
-  record_change(changes, "", "dataset", s.dataset, dataset)
+  let original_name = source.meta.dataset
+  let dataset = if v5_name(original_name) {
+    original_name.to_upper()
+  } else {
+    alias_stem(original_name, 1)
+  }
+  record_change(changes, "", "dataset", original_name, dataset)
   let fields = []
   for i, old in source.meta.fields {
     require(

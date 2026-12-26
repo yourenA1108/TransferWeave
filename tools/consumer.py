@@ -78,12 +78,13 @@ fn check() -> Unit raise @x.Fault {
   if r.count(@x.query(filter=IsMissing("identifier")))!=1 {abort("tag lost")}
   if @x.open_table(@x.append([t,r])).rows!=4 {abort("append")}
   if r.value(0,"description")!=Text("warehouse"){abort("text")}
-  let ext=@x.schema("Names",[@x.numeric("a b"),@x.numeric("a_b"),@x.character("中文 字段",8)])
+  let ext=@x.schema("Batch 07 仓库",[@x.numeric("a b"),@x.numeric("a_b"),@x.character("中文 字段",8)])
   let data=@x.encode(ext,[[Number(42.0),Missing('_'),Text("南京")]])
   let input=@x.open_table(data)
   let (old_names,side)=input.migrate()
   let bound=@x.Dictionary::parse(side.serialize())
   let previous=bound.bind(@x.Source::bytes(old_names))
+  if previous.schema().dataset!="BATCH_07" || bound.original.dataset!="Batch 07 仓库"{abort("member name")}
   if previous.value(0,"A_B1")!=Number(42.0) || previous.value(0,"A_B")!=Missing('_'){abort("alias collision")}
   if previous.restore(bound)!=data || input.value(0,"A B")!=Number(42.0){abort("V8 extended names")}
   let a=@x.encode(@x.schema("Precision",[@x.numeric("k")]),[[Number(15.0)],[Number(15.0)]])

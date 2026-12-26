@@ -140,7 +140,7 @@ fn Layout::header_bytes(self : Layout, rows : Int32) -> Bytes raise Fault {
   )
   header(out, if v8 { "DSCPTV8" } else { "DSCRPTR" })
   ascii_field(out, "SAS", 8)
-  ascii_field(out, s.dataset, s.version.name_size())
+  put_fixed(out, s.encoding.encode(s.dataset), s.version.name_size())
   ascii_field(out, "SASDATA 9.4     MoonBit", if v8 { 24 } else { 48 })
   ascii_field(out, stamp, 16)
   ascii_field(out, stamp, 32)

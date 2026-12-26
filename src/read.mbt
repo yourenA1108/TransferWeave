@@ -279,7 +279,7 @@ pub fn inspect_source(
     "invalid SASDATA identifier",
     at=400,
   )
-  let dataset = fixed(ds, 8, w)
+  let dataset = fixed(ds, 8, w, enc=if v8 { encoding } else { Ascii })
   let label = fixed(info, 32, 40, enc=encoding)
   let dataset_type = fixed(info, 72, 8)
   let h = c.record(if v8 { "NAMSTV8" } else { "NAMESTR" })

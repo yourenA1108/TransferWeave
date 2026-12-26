@@ -269,10 +269,49 @@ priv struct Layout {
 }
 
 ///|
+/// Member names and ANY column names have different alphabets. A terminal
+/// #ddd designates a generation, not an independent member in SAS 9.4.
+fn member_name(s : Schema) -> String raise Fault {
+  let raw = s.dataset
+  if s.version == V5 {
+    require(v5_name(raw), "dataset", "invalid V5 dataset '\{raw}'")
+    return raw
+  }
+  let name = raw.trim_end(chars=" ").to_owned()
+  let n = name.length()
+  require(
+    n > 0 &&
+    !name.has_prefix(" ") &&
+    !name.has_prefix(".") &&
+    s.encoding.encode(name).length() <= 32,
+    "dataset",
+    "invalid V8 dataset '\{raw}'",
+  )
+  for c in name {
+    require(
+      !"\u0000/\\*?\"<>|:-".contains_char(c),
+      "dataset",
+      "forbidden member name character in '\{name}'",
+    )
+  }
+  if n >= 4 && name[n - 4] == 35 {
+    let mut generation = true
+    for i in (n - 3)..<n {
+      if name[i] < 48 || name[i] > 57 {
+        generation = false
+      }
+    }
+    require(!generation, "dataset", "reserved generation suffix in '\{name}'")
+  }
+  name
+}
+
+///|
 fn layout(s : Schema) -> Layout raise Fault {
   let v = s.version
   let meta = {
     ..s,
+    dataset: member_name(s),
     fields: s.fields.map(f => {
       let name = v.variable(f.name)
       if name == f.name {
@@ -282,11 +321,6 @@ fn layout(s : Schema) -> Layout raise Fault {
       }
     }),
   }
-  require(
-    ascii_id(s.dataset) && s.dataset.length() <= v.name_size(),
-    "dataset",
-    "invalid dataset '\{s.dataset}'",
-  )
   check_label(s.label, 40, s.encoding, "dataset label")
   check_label(s.dataset_type, 8, Ascii, "dataset type")
   let count = s.fields.length()

@@ -60,7 +60,9 @@ test "V8 encoded byte limit, leading blanks, right padding and invalid names" {
       fails(() => ignore(schema("D", [numeric(bad)], version=V5).row_width())),
     )
   }
-  assert_true(fails(() => ignore(schema("a b", [numeric("ok")]).row_width())))
+  assert_true(
+    fails(() => ignore(schema("a b", [numeric("ok")], version=V5).row_width())),
+  )
   assert_true(fails(() => ignore(Format::parse("a b."))))
 }
 
