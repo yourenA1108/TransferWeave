@@ -276,7 +276,10 @@ pub fn plan_append(
     }
     fields.push(merged.unwrap())
   }
-  if options.source_column is Some(name) {
+  // Use the same name for schema insertion, collision checks and row
+  // mapping. A trailing blank must not turn the index into two fields.
+  let source_column = options.source_column.map(n => Version::V8.variable(n))
+  if source_column is Some(name) {
     for t in inputs {
       require(
         !t.plan().by_name.contains(name.to_upper()),
@@ -293,18 +296,9 @@ pub fn plan_append(
   let indices = []
   let edits = []
   for i, t in inputs {
-    indices.push(
-      adjustments_for(i, t.plan(), target, edits, options.source_column),
-    )
+    indices.push(adjustments_for(i, t.plan(), target, edits, source_column))
   }
-  {
-    inputs,
-    target,
-    indices,
-    edits,
-    rows,
-    source_column: options.source_column,
-  }
+  { inputs, target, indices, edits, rows, source_column, }
 }
 
 ///|

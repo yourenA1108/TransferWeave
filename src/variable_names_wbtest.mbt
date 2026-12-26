@@ -139,3 +139,77 @@ test "short-only producers, malformed long names and encoded recoding" {
   ])
   assert_eq(open_table(recode(t, options)).value(0, "新 名"), Number(1.0))
 }
+
+///|
+test "canonical source column in append and exact multiline CSV headers" {
+  let s = schema("A", [numeric("a b"), character(" a,\"b\"\n", 8)])
+  let b = encode(s, [[Number(3.0), Text("East")]])
+  let t = open_table(b)
+  let csv = @utf8.encode(t.csv(query()))
+  let rebuilt = open_table(import_csv(Source::bytes(csv), s))
+  assert_true(compare(t, rebuilt).identical())
+  let result = open_table(
+    append([t, rebuilt], options=append_options(source_column="batch id  ")),
+  )
+  assert_eq(result.row(1), [Number(3.0), Text("East"), Number(2.0)])
+  assert_eq(result.value(0, "BATCH ID"), Number(1.0))
+  assert_true(
+    fails(() => {
+      ignore(plan_append([t], options=append_options(source_column="A B ")))
+    }),
+  )
+}
+
+///|
+test "packed transport restores extended names, even when carriers compete for aliases" {
+  let s = schema("Ledger", [
+    character("会计 备注", 420),
+    numeric("p0000001"),
+    numeric("a b"),
+    numeric("a-b"),
+  ])
+  let b = encode(s, [
+    [Text("南".repeat(110)), Missing('A'), Number(1.0), Missing('_')],
+  ])
+  let t = open_table(b)
+  let (bytes, d) = t.pack_legacy()
+  let side = PackedDictionary::parse(Json(d).stringify())
+  let old = side.bind(Source::bytes(bytes))
+  assert_eq(old.schema().fields[0].name, "P0000002")
+  assert_eq(old.unpack_legacy(side), b)
+  side.original.fields[0] = character("会计备注", 420)
+  assert_true(fails(() => side.validate()))
+}
+
+///|
+test "short stems and four-digit suffixes do not steal a later legal name" {
+  let fields = Array::makei(1030, i => numeric("C / 1234" + i.to_string()))
+  fields.push(numeric("C___1234"))
+  fields.push(numeric("C___1231"))
+  fields.push(numeric("3 stages"))
+  let s = schema("Batch", fields)
+  let d = migration_plan(s, 0)
+  let names = d.legacy.fields.map(f => f.name)
+  assert_eq(names[1030], "C___1234")
+  assert_eq(names[1031], "C___1231")
+  assert_eq(names[1032], "V3_STAGE")
+  for n in names {
+    assert_true(v5_name(n))
+  }
+  assert_eq(d.legacy.row_width(), s.row_width())
+}
+
+///|
+test "non-Latin aliases reserve existing V names, even for an earlier column" {
+  let s = schema("D", [
+    numeric("进 价"),
+    numeric("售价"),
+    numeric("V0000001"),
+    numeric("________abc"),
+  ])
+  let d = migration_plan(s, 0)
+  assert_eq(d.legacy.fields.map(f => f.name), [
+    "V0000002", "V0000003", "V0000001", "________",
+  ])
+  assert_eq(d.original, s)
+}

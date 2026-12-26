@@ -59,8 +59,13 @@ fn abbreviated(s : String, enc : Encoding, limit : Int32) -> String raise Fault 
 ///|
 /// Project characters outside the legacy alphabet onto '_'. Prefix
 /// digit-leading names and keep suffix space when resolving collisions.
-fn alias_stem(name : String) -> String {
+fn alias_stem(name : String, ordinal : Int32) -> String {
+  // Keep 0.3.1 assignments for every previously accepted schema.
+  if name.length() > 8 && ascii_id(name) {
+    return name[:8].to_owned().to_upper()
+  }
   let b = StringBuilder()
+  let mut useful = false
   if name[0] >= 48 && name[0] <= 57 {
     b.write_char('V')
   }
@@ -68,10 +73,15 @@ fn alias_stem(name : String) -> String {
     if (c >= 'a' && c <= 'z') ||
       (c >= 'A' && c <= 'Z') ||
       (c >= '0' && c <= '9') {
+      useful = true
       b.write_char(c)
     } else {
       b.write_char('_')
     }
+  }
+  if !useful {
+    // Avoid an unreadable run of underscores for non-Latin names.
+    return "V" + left_pad(ordinal, 7, '0')
   }
   let stem = b.to_string().to_upper()
   if stem.length() > 8 {
@@ -98,7 +108,7 @@ fn aliases(s : Schema) -> Array[String] raise Fault {
       names.push(f.name.to_upper())
       continue
     }
-    let stem = alias_stem(f.name)
+    let stem = alias_stem(f.name, names.length() + 1)
     let mut candidate = stem
     while used.contains(candidate) {
       seq += 1

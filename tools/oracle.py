@@ -43,6 +43,42 @@ def read(p):
 def same(a,b):
     pd.testing.assert_frame_equal(a,b,check_exact=True,check_dtype=False)
 
+def extended_names(d):
+    # pyreadstat 1.3.8 refuses to WRITE blanks in column names. Have ReadStat
+    # generate the file and patch ONLY its fixed-width NAMESTR slots, without
+    # using our encoder. No extended labels are present in this input.
+    names = ['a b', 'a_b', 'A_B1', 'a-b', 'a  b', ' lead', '3 %',
+             'unit, "net"', '中文 字段', '1234567号', '界'*10+' x']
+    values = pd.DataFrame({f'X{i}': [i+0.25, -i-1.5, i+100.] for i in range(len(names))})
+    src, old, back = (d/f'names-{part}.xpt' for part in ['source','legacy','back'])
+    rs.write_xport(values, str(src), file_format_version=8, table_name='NAMES')
+    raw = bytearray(src.read_bytes())
+    check(raw[580:588].rstrip()==b'NAMSTV8', 'unexpected ReadStat descriptor header')
+    for i,name in enumerate(names):
+        start = 640+140*i
+        encoded = name.encode('utf8')
+        check(raw[start+88:start+120].rstrip()==f'X{i}'.encode(), 'unexpected long-name slot')
+        check(1<=len(encoded)<=32, 'fixture name length')
+        # Use a complete code point in the short slot for external readers.
+        short = encoded[:8].decode('utf8','ignore').encode('utf8')
+        raw[start+8:start+16] = short.ljust(8)
+        raw[start+88:start+120] = encoded.ljust(32)
+    src.write_bytes(raw)
+    values.columns = names
+    same(read(src)[0], values)
+    info = job('view',src)
+    check([f['name'] for f in info['schema']['fields']]==names,'V8 extended name decode')
+    job('migrate',src,out=old)
+    short_frame,_ = read(old)
+    check(list(short_frame)[:5]==['A_B2','A_B','A_B1','A_B3','A__B'], 'reserved alias collision')
+    check(len(set(short_frame))==len(names) and all(n.isascii() and n.isidentifier()
+          and n==n.upper() and len(n)<=8 for n in short_frame), 'invalid V5 alias')
+    same(short_frame.set_axis(names,axis=1),values)
+    job('restore',old,dictionary=str(old)+'.json',out=back)
+    same(read(back)[0],values)
+    check(job('compare',src,back)['identical'], 'restored name, metadata or observations differ')
+    print('V8 extended names: ReadStat + patched NAMESTR -> V5 -> V8, 11 names, 33 cells PASS')
+
 def independent(d):
     a,b,c = 'long_shared_first','long_shared_second','txt'
     original = pd.DataFrame({a:[1.,None,-2.5],b:[0.,3.1,1000.],c:['car','dog','cat']})
@@ -337,6 +373,7 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory(dir=ROOT/'work') as tmp:
         d=Path(tmp)
         independent(d)
+        extended_names(d)
         rejection_cases(d)
         exact_order(d)
         workflows(d)
