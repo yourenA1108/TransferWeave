@@ -34,7 +34,8 @@ function restore(v5, text, packed) {
   return call({op:packed ? 'unpack' : 'restore'},[v5],text).output
 }
 
-function evaluate({raw, sample, encoding, rows, pair}) {
+function evaluate({raw, sample, encoding, rows, pair, reference}) {
+  let supplied
   let mode = 'file'
   let spec = {encoding}
   if (rows !== undefined) spec.rows = rows
@@ -45,13 +46,22 @@ function evaluate({raw, sample, encoding, rows, pair}) {
   } else if (pair !== undefined) {
     mode = 'pair'
     const parsed = JSON.parse(pair)
-    raw = restore(raw,pair,parsed?.segmented)
+    const restored = restore(raw,pair,parsed?.segmented)
     const codecs = {Utf8:'utf8', Latin1:'latin1', Ascii:'ascii', Windows1252:'windows-1252'}
     const enc = codecs[parsed.dictionary.original.encoding]
     if (!enc) throw Error('清单编码不受支持')
     spec = {encoding:enc}
+    if (reference !== undefined) {
+      mode = 'reference'
+      supplied = {v5:raw, delivery:parsed, back:restored}
+      raw = reference
+      if (rows !== undefined) spec.rows = rows
+    } else {
+      raw = restored
+    }
   }
   const info = call({op:'inspect', ...spec},[raw]).value
+  if (supplied && info.schema.version !== 'V8') throw Error('原件必须是 V8 文件。')
   if (info.schema.fields.length > 256) throw Error('超过 256 列，请使用命令行。')
   const bounds = info.bounds
   if (spec.rows === undefined && bounds.declared == null && bounds.minimum !== bounds.maximum) {
@@ -63,15 +73,25 @@ function evaluate({raw, sample, encoding, rows, pair}) {
     spec = {encoding:spec.encoding}
   }
   const wide = info.schema.fields.some(f=>f.width>200)
-  const {value:delivery, output:v5} = call({op:wide?'pack':'migrate',...spec},[raw])
+  // In reference mode compare the actual supplied delivery, never a new
+  // migration of the reference, which could hide a wrong-but-valid pair.
+  const migrated = supplied ? null : call({op:wide?'pack':'migrate',...spec},[raw])
+  const delivery = supplied ? supplied.delivery : migrated.value
+  const v5 = supplied ? supplied.v5 : migrated.output
   if (delivery.dictionary.legacy.fields.length>256) throw Error('分段后超过 256 列，请使用命令行。')
-  const manifest = JSON.stringify(delivery,null,2)
+  const manifest = supplied ? pair : JSON.stringify(delivery,null,2)
   if (v5.byteLength > 16 * 1024 * 1024) throw Error('V5 超过本页重新导入上限，请使用命令行。')
-  const back = restore(v5,manifest,wide)
+  const back = supplied ? supplied.back : restore(v5,manifest,wide)
   const fresh = {encoding:spec.encoding, single_dataset:true, rows:delivery.dictionary.rows}
   if (back.byteLength > 16 * 1024 * 1024) throw Error('恢复文件超过本页重新导入上限，请使用命令行。')
   const comparison = call({op:'compare',inputs:[spec,fresh]},[raw,back]).value
-  if (!comparison.identical) throw Error('往返结果存在差异，已停用下载。请使用 CLI compare 查看明细。')
+  if (!comparison.identical) {
+    const r = comparison.report
+    const hit = r.samples[0]
+    const detail = hit ? '首个差异在第 '+(hit.left_row+1)+' 行，列名「'+hit.column+'」。' : ''
+    const title = supplied ? '原始 V8 与恢复结果不符。' : '往返结果存在差异。'
+    throw Error(title+'字段或表属性差异 '+r.schema_changes.length+' 项，字节不同 '+r.different_bytes+' 格，未配对行 '+(r.left_only+r.right_only)+' 行。'+detail+'已停用下载。')
+  }
   const stages = [raw,v5,back].map((file,i) => {
     const opts = i === 0 ? spec : fresh
     const {schema,start} = call({op:'inspect',...opts},[file]).value

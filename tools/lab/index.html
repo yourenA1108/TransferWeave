@@ -34,13 +34,14 @@
         </section>
         <section class="card">
           <div class="line head"><h2>字段映射</h2><span id="mapcount"></span></div>
+          <p class="caption">表名　<bdi id="members" class="mono"></bdi></p>
           <div class="scroll maps"><table aria-label="字段映射"><thead><tr><th>起始 V8</th><th>交付 V5</th><th>恢复 V8</th><th>类型 / 字节</th></tr></thead><tbody id="mapping"></tbody></table></div>
           <p id="reason" class="caption"></p>
         </section>
       </div>
       <aside class="stack">
         <section class="card verdict">
-          <div class="seal"><span><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><div><h2>往返一致</h2><p id="checked"></p></div></div>
+          <div class="seal"><span><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><div><h2 id="verdict">往返一致</h2><p id="checked"></p></div></div>
           <dl id="metrics"></dl>
           <p>核对字段、行序和观测字节。时间戳、系统标记与文件填充不参与判定。</p>
           <button id="probe">模拟改动 1 字节</button><p id="outcome" role="status" hidden></p>
@@ -56,9 +57,10 @@
   <p>支持单表 V5 / V8，最多 16 MiB、256 列。大文件请用命令行。编码与行数请以交付记录为准。</p>
   <label>数据文件 .xpt<input id="xpt" type="file" accept=".xpt,.xport" required></label>
   <label>配套清单 .json（恢复已有交付时选填）<input id="json" type="file" accept=".json"></label>
+  <label id="referenceLabel" hidden>原始 V8（选填，逐格核对交付前的原件）<input type="file" id="reference" accept=".xpt,.xport"></label>
   <div class="pair"><label>字符编码<select id="encoding"><option value="utf8">UTF-8</option><option value="ascii">ASCII</option><option value="latin1">Latin-1</option><option value="windows-1252">Windows-1252</option></select></label>
   <label>已知行数（选填）<input type="number" min="0" step="1" max="2147483647" id="rows" placeholder="从文件推断"></label></div>
-  <p>提供清单时按清单中的编码和行数恢复。单独打开 V5 只能保留现有短名。</p>
+  <p>用 V5 和清单恢复时，可另选原始 V8 交叉核对。若原件行数有歧义，请填写该原件的已知行数。</p>
   <button type="submit" class="primary" id="start">读取并核验</button>
 </form></dialog>
 <script id="engine" type="application/octet-stream">@@ENGINE@@</script>

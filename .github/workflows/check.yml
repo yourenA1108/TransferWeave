@@ -29,6 +29,10 @@ jobs:
         run: |
           python -m pip install -r requirements-dev.txt
           python tools/oracle.py
+      - name: Verify independent xport writer and ReadStat reader
+        run: |
+          python -m pip install --no-deps --target work/writer xport==3.6.1 setuptools==80.9.0
+          PYTHONPATH=work/writer python tools/independent_v8.py --save work/visit
       - name: Independent XPORT fixtures and SAS reference records
         run: |
           python tools/corpus.py
@@ -37,7 +41,7 @@ jobs:
       - name: Exercise the shipped browser lab offline
         run: |
           python -m pip install playwright==1.60.0
-          python tools/browser_test.py --browser "$(command -v google-chrome)"
+          python tools/browser_test.py --browser "$(command -v google-chrome)" --visit work/visit
       - name: Archive verified offline demo
         uses: actions/upload-artifact@v4
         with:

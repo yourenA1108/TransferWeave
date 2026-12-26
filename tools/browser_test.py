@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--browser', type=Path, help='Path to Chrome or Edge')
 parser.add_argument('--cdc',type=Path,help='Optional local DEMO_J.xpt previously verified by oracle.py')
 parser.add_argument('--page',type=Path,default=root/'work/TransferWeave.html')
+parser.add_argument('--visit', type=Path, help='Directory produced by independent_v8.py --save')
 args = parser.parse_args()
 
 def require(condition, why):
@@ -51,11 +52,13 @@ def test(browser, folder):
         require(at('#workspace').is_visible(),at('#notice').text_content())
         require(at('#metrics dd').all_text_contents()==['0']*4,'nonzero difference')
 
-    def upload(xpt, pair=None, rows='', error=None):
+    def upload(xpt, pair=None, rows='', error=None, reference=None):
         at('#select').click()
         at('#xpt').set_input_files(xpt)
         at('#json').set_input_files(pair or [])
-        if not pair:
+        if pair:
+            at('#reference').set_input_files(reference or [])
+        if not pair or reference:
             at('#rows').fill(str(rows))
         at('#start').click()
         if error:
@@ -127,7 +130,38 @@ def test(browser, folder):
     require((folder/'restored-names.xpt').read_bytes()==named.read_bytes(),'extended name browser to CLI')
     upload(names5,names_side)
     require('a  b' in at('#cols th').all_text_contents(),'restored column display')
-    print('V8 names offline lab: spaces, punctuation, Unicode, paired restore and CLI PASS')
+    require('未提供原始 V8' in at('#note').inner_text(),'missing reference must be explicit')
+    upload(names5,names_side,reference=named)
+    require(at('#kind').inner_text()=='原件核验','reference verification mode')
+    require(at('#members').inner_text()=='Batch 07 仓库 → BATCH_07 → Batch 07 仓库','member mapping')
+    require(download(1,'kept5.xpt').read_bytes()==names5.read_bytes(),'replaced supplied V5')
+    require(download(2,'kept.json').read_bytes()==names_side.read_bytes(),'replaced supplied manifest')
+    upload(old,side,reference=drifted,error='第 1 行')
+    upload(old,side,reference=named,error='原始 V8 与恢复结果不符')
+    upload(old,side,reference=old,error='原件必须是 V8')
+    print('V8 names, source vs restored including IBM low bits and different table, paired restore and CLI PASS')
+    # The UI preview stops at row 8 and column 32. Compare past both edges.
+    def batch(tag, last):
+        csv=folder/(tag+'.csv')
+        source=folder/(tag+'.xpt')
+        names=['id'+str(i) for i in range(33)]
+        spec={'dataset':'Batch 2','columns':[{'name':n,'kind':'numeric'} for n in names]}
+        data=[','.join(names)]+[','.join(['1']*33)]*8+[','.join(['1']*32+[last])]
+        csv.write_text('\n'.join(data)+'\n','utf8')
+        cli('import',csv,options=json.dumps({'schema':spec}),out=source)
+        return source
+    valid, wrong = batch('batch', '15'), batch('other', '16')
+    legacy=folder/'batch5.xpt'
+    cli('migrate',valid,out=legacy)
+    upload(legacy,Path(str(legacy)+'.json'),reference=wrong,error='第 9 行，列名「id32」')
+    print('Wrong batch outside preview, row 9 / column 33 refused PASS')
+    if args.visit:
+        visit=args.visit
+        upload(visit/'visit5.xpt',visit/'visit5.xpt.json',reference=visit/'visit8.xpt')
+        require(at('#members').inner_text()=='Trial Visit 2 → TRIAL_VI → Trial Visit 2','external member mapping')
+        require(download(0,'external.xpt').read_bytes()==(visit/'visit8.xpt').read_bytes(),'external source replaced')
+        require(download(3,'external-back.xpt').read_bytes()==(visit/'visit-back.xpt').read_bytes(),'external restore mismatch')
+        print('External V8 + original V5 and JSON, actual browser downloads PASS')
     narrow=fixture(folder,8)
     v5=folder/'narrow.xpt'
     cli('migrate',narrow,out=v5)
@@ -139,7 +173,7 @@ def test(browser, folder):
     require('承载列' in at('#explain').inner_text(),'segmented')
     segmented=download(1,'wide.xpt')
     manifest=download(2,'wide.json')
-    upload(segmented,manifest)
+    upload(segmented,manifest,reference=wide)
     require(download(3,'wide-back.xpt').read_bytes()==wide.read_bytes(),'reassembled text')
     print('Rounding indicator, offline downloads + Node restore, V8 / V5, paired CRC refusal, row hint, segmented UTF-8 PASS')
     if args.cdc:
@@ -152,6 +186,10 @@ def test(browser, folder):
     page.set_viewport_size({'width':390,'height':840})
     require(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'mobile overflow')
     require(at('#grid').evaluate('e=>e.scrollWidth<=e.clientWidth'),'sample overflow')
+    at('#names').click()
+    ready()
+    require(at('#mapping tr').nth(3).locator('td').first.inner_text()=='a  b','mobile space folding')
+    require(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'mobile names overflow')
     at('#select').click()
     require(at('#open').evaluate('e=>e.scrollWidth<=e.clientWidth'),'dialog overflow')
     at('#close').click()

@@ -65,32 +65,43 @@ el('probe').onclick = () => {
 }
 function loadExample(sample,title) {
   el('form').reset()
-  el('rows').disabled=el('encoding').disabled=false
+  syncInputs()
   launch({sample},title)
 }
 el('reset').onclick = () => loadExample(sample,'Shipments.xpt')
 el('names').onclick = () => loadExample(namesSample,'Names.xpt')
 el('select').onclick = () => el('open').showModal()
 el('close').onclick = () => el('open').close()
-el('json').onchange = () => {
-  el('rows').disabled = el('encoding').disabled = !!el('json').files.length
+function syncInputs() {
+  const paired=!!el('json').files.length
+  el('referenceLabel').hidden=!paired
+  el('encoding').disabled=paired
+  el('rows').disabled=paired && !el('reference').files.length
 }
+el('json').onchange = () => {
+  el('reference').value=''
+  el('rows').value=''
+  syncInputs()
+}
+el('reference').onchange=()=>{el('rows').value='';syncInputs()}
 el('form').onsubmit = async e => {
   e.preventDefault()
   const f=el('xpt').files[0], side=el('json').files[0]
   el('start').disabled=true
-  el('reset').disabled=el('select').disabled=true
+  el('reset').disabled=el('names').disabled=el('select').disabled=true
   el('open').close()
   clear()
   status('正在本机读取文件…')
   try {
-    if(f.size>max || (side && side.size>max)) throw Error('文件超过 16 MiB，请使用命令行。')
+    const original=side && el('reference').files[0]
+    if([f,side,original].some(file=>file && file.size>max)) throw Error('文件超过 16 MiB，请使用命令行。')
     const raw=new Uint8Array(await f.arrayBuffer())
     const pair=side ? new TextDecoder('utf-8',{fatal:true}).decode(await side.arrayBuffer()):undefined
-    const rows=el('rows').value ? el('rows').valueAsNumber:undefined
-    launch({raw,pair,rows,encoding:el('encoding').value},f.name)
+    const rows=!el('rows').disabled && el('rows').value ? el('rows').valueAsNumber:undefined
+    const reference=original ? new Uint8Array(await original.arrayBuffer()):undefined
+    launch({raw,pair,rows,reference,encoding:el('encoding').value},f.name)
   } catch(err) { fail(err.message) }
-  finally { el('reset').disabled=el('select').disabled=el('start').disabled=false }
+  finally { el('reset').disabled=el('names').disabled=el('select').disabled=el('start').disabled=false }
 }
 function group(i) {
   return manifest.dictionary.groups?.[i] || {first:i,count:1}
@@ -100,12 +111,15 @@ function render() {
   const {dictionary:d,segmented}=manifest
   const {fields}=d.original
   const base = name.replace(/\.(xpt|xport)$/i,'')
-  el('kind').textContent = {example:'内置示例',file:'本地 V8',pair:'清单恢复',upgrade:'V5 升版'}[mode]
+  el('kind').textContent = {example:'内置示例',file:'本地 V8',pair:'清单恢复',reference:'原件核验',upgrade:'V5 升版'}[mode]
   el('file').textContent = name
   el('meta').textContent = fmt(d.rows)+' 行  ·  '+fields.length+' 列  ·  '+encoding.toUpperCase()+'  ·  '+fmt(stages[0].file.length)+' B (V8)'
+  el('verdict').textContent=mode==='reference'?'与原件一致':'往返一致'
+  el('members').textContent=stages.map(s=>s.schema.dataset).join(' → ')
   const notes=[]
+  if(mode==='reference') notes.push('已将提供的原始 V8 与 V5 和清单恢复出的文件逐格比较。下载区保留本次输入的原件和交付文件。')
   if(mode==='upgrade') notes.push('已先将 V5 升为 V8。没有配套清单，无法推断以前的长名。')
-  if(mode==='pair') notes.push('配套清单与输入文件的校验值相符。以下以清单恢复的 V8 为起点，重新导出并验证。')
+  if(mode==='pair') notes.push('未提供原始 V8。清单校验通过，下方验证从恢复结果重新导出后能否往返，无法确认是否属于预期批次。')
   if(segmented) notes.push('宽字符字段已分成带长度前缀的多列，请连同清单恢复后再使用。')
   el('note').hidden = !notes.length
   el('note').textContent = notes.join(' ')
