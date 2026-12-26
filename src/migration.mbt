@@ -57,30 +57,59 @@ fn abbreviated(s : String, enc : Encoding, limit : Int32) -> String raise Fault 
 }
 
 ///|
+/// Project characters outside the legacy alphabet onto '_'. Prefix
+/// digit-leading names and keep suffix space when resolving collisions.
+fn alias_stem(name : String) -> String {
+  let b = StringBuilder()
+  if name[0] >= 48 && name[0] <= 57 {
+    b.write_char('V')
+  }
+  for c in name {
+    if (c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9') {
+      b.write_char(c)
+    } else {
+      b.write_char('_')
+    }
+  }
+  let stem = b.to_string().to_upper()
+  if stem.length() > 8 {
+    stem[:8].to_owned()
+  } else {
+    stem
+  }
+}
+
+///|
 /// Reserve all original short names first. This makes a later, already
 /// legal variable immune to collisions with an earlier long name.
 fn aliases(s : Schema) -> Array[String] raise Fault {
   let used : Map[String, Bool] = Map([])
   let names : Array[String] = []
   for f in s.fields {
-    let name = f.name.to_upper()
-    if name.length() <= 8 {
-      used[name] = true
+    if v5_name(f.name) {
+      used[f.name.to_upper()] = true
     }
   }
   let mut seq = 0
   for f in s.fields {
-    let name = f.name.to_upper()
-    if name.length() <= 8 {
-      names.push(name)
+    if v5_name(f.name) {
+      names.push(f.name.to_upper())
       continue
     }
-    let mut candidate = name[:8].to_owned()
+    let stem = alias_stem(f.name)
+    let mut candidate = stem
     while used.contains(candidate) {
       seq += 1
       require(seq <= 9999999, "aliases", "exhausted legacy identifiers")
       let suffix = seq.to_string()
-      candidate = name[:8 - suffix.length()].to_owned() + suffix
+      let keep = if stem.length() + suffix.length() <= 8 {
+        stem.length()
+      } else {
+        8 - suffix.length()
+      }
+      candidate = stem[:keep].to_owned() + suffix
     }
     used[candidate] = true
     names.push(candidate)
@@ -99,11 +128,11 @@ pub fn migration_plan(s : Schema, rows : Int32) -> Dictionary raise Fault {
     "V5 cannot represent this many variables",
   )
   let changes = []
-  let names = aliases(s)
+  let names = aliases(source.meta)
   let dataset = abbreviated(s.dataset.to_upper(), Ascii, 8)
   record_change(changes, "", "dataset", s.dataset, dataset)
   let fields = []
-  for i, old in s.fields {
+  for i, old in source.meta.fields {
     require(
       old.kind != Character || old.width <= 200,
       "migration",

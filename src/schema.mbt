@@ -211,13 +211,35 @@ fn check_label(
 }
 
 ///|
+fn v5_name(name : String) -> Bool {
+  name.length() <= 8 && ascii_id(name)
+}
+
+///|
+/// VALIDVARNAME=ANY is byte-limited in the file's encoding. Only ASCII
+/// spaces at the right are padding. In particular, " a" and "a" differ.
+fn Version::variable(self : Version, name : String) -> String {
+  if self == V8 && name.has_suffix(" ") {
+    name.trim_end(chars=" ").to_owned()
+  } else {
+    name
+  }
+}
+
+///|
 fn Field::validate(
   self : Field,
   v : Version,
   enc : Encoding,
 ) -> Unit raise Fault {
   require(
-    ascii_id(self.name) && self.name.length() <= v.name_size(),
+    match v {
+      V5 => v5_name(self.name)
+      V8 =>
+        self.name != "" &&
+        !self.name.contains_char('\u0000') &&
+        enc.encode(self.name).length() <= 32
+    },
     "name",
     "invalid variable '\{self.name}'",
   )
@@ -248,8 +270,18 @@ priv struct Layout {
 
 ///|
 fn layout(s : Schema) -> Layout raise Fault {
-  let meta = { ..s, fields: s.fields.copy(), }
   let v = s.version
+  let meta = {
+    ..s,
+    fields: s.fields.map(f => {
+      let name = v.variable(f.name)
+      if name == f.name {
+        f
+      } else {
+        { ..f, name, }
+      }
+    }),
+  }
   require(
     ascii_id(s.dataset) && s.dataset.length() <= v.name_size(),
     "dataset",
@@ -285,7 +317,8 @@ pub fn Schema::row_width(self : Schema) -> Int32 raise Fault {
 
 ///|
 fn Layout::column(self : Layout, name : String) -> Int32 raise Fault {
-  guard self.by_name.get(name.to_upper()) is Some(i) else {
+  let key = self.meta.version.variable(name).to_upper()
+  guard self.by_name.get(key) is Some(i) else {
     reject("column", "unknown variable '\{name}'")
   }
   i

@@ -22,7 +22,7 @@ test "prevent alias collisions and partial unicode labels" {
     numeric("abcdefgh"),
     numeric("abcdefg1"),
   ])
-  assert_true(fails(() => ignore(migration_plan(s, 1))))
+  assert_eq(migration_plan(s, 1).legacy.fields[0].name, "ABCDEFG2")
   s.fields[0] = numeric(
     "abcdefgh_long",
     label~,

@@ -45,6 +45,8 @@ fn write_descriptor(
   f : Field,
   index : Int32,
   pos : Int32,
+  name : Bytes,
+  short_name : Bytes,
   label : Bytes,
   v8 : Bool,
 ) -> Unit {
@@ -52,7 +54,7 @@ fn write_descriptor(
   put_word(out, 0)
   put_word(out, f.width)
   put_word(out, index + 1)
-  ascii_field(out, f.name, 8)
+  put_fixed(out, short_name, 8)
   put_fixed(out, label, 40)
   ascii_field(out, f.format.name, 8)
   put_word(out, f.format.width)
@@ -64,7 +66,7 @@ fn write_descriptor(
   put_word(out, f.informat.decimals)
   out.write_int_be(pos)
   if v8 {
-    ascii_field(out, f.name, 32)
+    put_fixed(out, name, 32)
     // SAS XPT2LOC uses these NAMESTR lengths to defer long names to
     // LABELV9. SAS LENGTH returns one for an empty, blank-filled field.
     put_word(out, label.length())
@@ -88,10 +90,10 @@ fn extended_record(
   out : @buffer.Buffer,
   f : Field,
   index : Int32,
+  name : Bytes,
   label : Bytes,
   v9 : Bool,
 ) -> Unit {
-  let name = @utf8.encode(f.name)
   let fmt = if f.format.statement() == "" {
     b" "
   } else {
@@ -162,7 +164,13 @@ fn Layout::header_bytes(self : Layout, rows : Int32) -> Bytes raise Fault {
     } else {
       s.encoding.encode(f.label)
     }
-    write_descriptor(out, f, i, self.offsets[i], label, v8)
+    let name = s.encoding.encode(f.name)
+    let short_name = if name.length() > 8 && s.encoding == Utf8 {
+      s.encoding.encode(abbreviated(f.name, Utf8, 8))
+    } else {
+      name
+    }
+    write_descriptor(out, f, i, self.offsets[i], name, short_name, label, v8)
     if f.format.name.length() > 8 || f.informat.name.length() > 8 {
       long_format = true
       ext.push((i, label))
@@ -183,7 +191,8 @@ fn Layout::header_bytes(self : Layout, rows : Int32) -> Bytes raise Fault {
     )
     for entry in ext {
       let (i, b) = entry
-      extended_record(out, s.fields[i], i, b, long_format)
+      let f = s.fields[i]
+      extended_record(out, f, i, s.encoding.encode(f.name), b, long_format)
     }
     blanks(out, padding(out.length()))
   }

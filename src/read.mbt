@@ -122,9 +122,14 @@ fn read_descriptor(
     at=at + 6,
   )
   let width = word(b, 4)
-  let short_name = fixed(b, 8, 8)
-  let long_name = if v == V8 { fixed(b, 88, 32) } else { "" }
-  let name = if long_name != "" { long_name } else { short_name }
+  // Only decode the short slot as a fallback. Some V8 producers split
+  // a multibyte character at byte eight of this redundant prefix.
+  let long_name = if v == V8 { fixed(b, 88, 32, enc~) } else { "" }
+  let name = if long_name != "" {
+    long_name
+  } else {
+    fixed(b, 8, 8, enc=if v == V8 { enc } else { Ascii })
+  }
   let size = if v == V8 { word(b, 120) } else { 0 }
   let label = if size > 40 { "" } else { fixed(b, 16, 40, enc~) }
   let format : Format = {
@@ -194,7 +199,7 @@ fn Cursor::extension(
     )
     let b = self.take(n + l + f + g)
     let old = fields[k]
-    let name = Encoding::Ascii.decode(b[:n])
+    let name = enc.decode(strip_right(b[:n]), offset=at + info.length())
     require(name == old.name, "extension", "name mismatch at \{k+1}", at~)
     require(
       lengths[k] == 0 || lengths[k] == l,
