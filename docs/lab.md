@@ -1,5 +1,9 @@
 # 离线页与命令行互验
 
+## 比较含空格字段名
+
+点击「含空格列名」，比较前三列的映射。第一列和第四列分别含一个和两个空格，第五列名称开头有一个空格。浏览器须保留这些区别。下载与复现步骤见[七列示例](v8-names.md)。点击「长名冲突」回到初始示例。
+
 ## 先用示例辨认一次字段冲突
 
 在交付目录打开 `TransferWeave.html`。源码包使用 `python tools/build_lab.py` 从当前模块和 MoonBit core 生成 `work/TransferWeave.html`。无需本地服务器。生成页面时将编译器产物导出的 run 绑定到同一段 Worker 脚本，兼容直接从磁盘打开的页面。源文件位于 [tools/lab](../tools/lab/index.html)，请勿单独打开模板文件。

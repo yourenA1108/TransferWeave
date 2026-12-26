@@ -1,6 +1,6 @@
 # SAS 兼容性证据与未验证项
 
-2026-12-22，版本 0.3.1。已有真实 SAS 导出样本的读取证据、原生表独立对照，以及官方打印记录的写出证据。本机没有找到可运行的 Base SAS，尚未取得 SAS 进程读回本项目产物的结果。
+2026-12-26，版本 0.3.2。[扩展名称专项测试](v8-names.md)使用合成样本。已有真实 SAS 导出样本的读取证据、原生表独立对照，以及官方打印记录的写出证据。本机没有找到可运行的 Base SAS，尚未取得 SAS 进程读回本项目产物的结果。
 
 ## 可复验的证据
 
@@ -42,6 +42,8 @@ python tools/sas_live.py --prepare
 python tools/sas_live.py
 ```
 
-[执行器](../tools/sas_live.py) 创建独立 work/sas-run-*，仅使用三条虚构出货记录。运行[批处理程序](../tools/sas_roundtrip.sas)，用 XPORT 引擎读取 V5，用 XPT2LOC 读取携带 LABELV9 的恢复表。核对字段、宽度、标签、长格式、行序及 .A 和 ._。SAS 另行创建原生表并用 PROC COPY 和 LOC2XPT 写两份新 XPT，交给 MoonBit 和独立读者验证。只有进程成功、两次读入标记及版本齐备、日志检查通过、导出结果相符，才写 verified.json。失败后保留现场。该批处理本身仍待真实 SAS 验证。
+[执行器](../tools/sas_live.py) 创建独立 work/sas-run-*，使用三条虚构出货记录及两行带扩展名称的数值记录。运行[批处理程序](../tools/sas_roundtrip.sas)，用 XPORT 引擎读取 V5，用 XPT2LOC 读取携带 LABELV9 的恢复表。核对字段、宽度、标签、长格式、行序及 .A 和 ._。SAS 另行创建原生表并用 PROC COPY 和 LOC2XPT 写三份新 XPT，交给 MoonBit 和独立读者验证。只有进程成功、三次读入标记及版本齐备、日志检查通过、导出结果相符，才写 verified.json。失败后保留现场。该批处理本身仍待真实 SAS 验证。
+
+扩展名称用例要求 SAS 宏能读写 VALIDVARNAME=ANY，单独验证 `a b`、`a_b`、`a-b` 及 .A 和 ._，缺少 TW_VERIFIED recent.twnames 即拒绝通过。不同宏版本可能有限制。
 
 本机未找到 SAS 可执行文件。准备步骤通过，调用实际入口非零退出，未生成 verified.json。此项状态为**未验证**。

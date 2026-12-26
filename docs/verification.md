@@ -1,5 +1,9 @@
 # 复验记录
 
+## 0.3.2 新增复验
+
+在原验证流程中新增[字段名测试](v8-names.md)，涵盖名称槽读写、合法别名保护、分段、追加、跨编码、离线页、独立 ReadStat 读回和下游新模块。2026-12-26 主工具链的 JS、Wasm、Wasm GC 每个后端均通过 78 项测试。Chrome 与 Edge 断网复验通过。上游样本 11 例、685 个逻辑单元格，SAS 原生表两组共 206 个值，样本有重叠。授权 SAS 进程尚未验证。
+
 ## 公开交付复验
 
 [GitHub Actions](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) 运行两份任务。主任务严格检查 moonc 0.10.17+093cb8f9c 的格式、生成接口、构建、测试和示例，并运行外部文件、SAS 资料和离线浏览器复验。成功运行的附件 TransferWeave-offline-demo 中含离线 HTML，保留 30 天。两份 CDC 公共调查表需要另行运行 `python tools/recheck.py --nhanes`。
