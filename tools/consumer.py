@@ -1,7 +1,6 @@
 """Exercise the local archive or install the published version in a new module."""
 import argparse
 from pathlib import Path
-from toolchain import WARNINGS
 import re, subprocess, tempfile, zipfile
 
 parser=argparse.ArgumentParser()
@@ -65,7 +64,7 @@ with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
             z.extractall(lib)
         (Path(tmp)/'moon.work').write_text('members = ["consumer", "dependency"]\n','utf8')
         (app/'moon.mod').write_text('name = "check/downstream"\nversion = "0.1.0"\nimport { "'+name+'@'+version+'" }\n','utf8')
-    (app/'moon.pkg').write_text('import { "'+name+'" @x }\noptions(is_main: true)\n','utf8')
+    (app/'moon.pkg').write_text('import { "'+name+'" @x }\npkgtype(kind: "executable")\n','utf8')
     (app/'main.mbt').write_text(r'''
 fn check() -> Unit raise @x.Fault {
   let s=@x.schema("Downstream",[ @x.numeric("identifier"), @x.character("description",20) ])
@@ -106,7 +105,8 @@ fn check() -> Unit raise @x.Fault {
 fn main {check() catch {e=>abort(e.description())}}
 ''','utf8')
     for backend in ['wasm-gc','js','wasm']:
-        result=subprocess.run(['moon','run','.','--target',backend,*WARNINGS],cwd=app,capture_output=True,encoding='utf8')
-        if result.returncode or 'consumer PASS' not in result.stdout:
+        result=subprocess.run(['moon','run','.','--target',backend,'--deny-warn'],cwd=app,capture_output=True,encoding='utf8')
+        if result.returncode or 'consumer PASS' not in result.stdout or re.search(
+                r'^\s*warning[: ]',result.stderr+'\n'+result.stdout,re.I|re.M):
             raise RuntimeError(result.stderr[:1300]+result.stdout[:200])
         print(backend,result.stdout.strip())

@@ -1,12 +1,14 @@
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) enum JoinMode {
   Inner
   Left
   Full
   RequireBoth
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(@debug.Debug)
 pub(all) struct JoinOptions {
   keys : Array[String]
   mode : JoinMode
@@ -15,7 +17,7 @@ pub(all) struct JoinOptions {
   dataset : String?
   max_rows : Int32
   max_key_bytes : Int32
-} derive(@debug.Debug)
+}
 
 ///|
 pub fn join_options(
@@ -39,12 +41,13 @@ pub fn join_options(
 }
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct JoinCounts {
   matched : Int32
   left_only : Int32
   right_only : Int32
   written : Int32
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
 pub struct JoinPlan {
@@ -168,7 +171,7 @@ fn JoinPlan::assemble(
   i : Int32,
   j : Int32,
 ) -> Bytes raise Fault {
-  let out = @buffer.Buffer(size_hint=self.output.width)
+  let out = @buffer.Buffer(capacity=self.output.width)
   let right = if j >= 0 { Some(self.b.observation(j)) } else { None }
   let n = self.a.plan().offsets.length()
   let fields = self.output.meta.fields
@@ -234,6 +237,6 @@ pub fn JoinPlan::write_to(
 pub fn join(a : Table, b : Table, options : JoinOptions) -> Bytes raise Fault {
   let plan = plan_join(a, b, options)
   let out = @buffer.Buffer()
-  plan.write_to(b => out.write_bytes(b[:]))
+  plan.write_to(b => out.write_bytesview(b[:]))
   out.to_bytes()
 }

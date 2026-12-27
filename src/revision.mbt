@@ -1,20 +1,23 @@
 ///|
 /// A revision creates a separate file. Original observations and key
 /// columns are immutable. Every edit includes a precondition.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct Replacement {
   column : String
   expected : Value
   replacement : Value
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) enum Revision {
   Update(Array[Value], Array[Replacement])
   Remove(Array[Value], Array[Value])
   Insert(Array[Value])
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct RevisionInfo {
   source_rows : Int32
   output_rows : Int32
@@ -22,7 +25,7 @@ pub(all) struct RevisionInfo {
   changed_cells : Int32
   deleted_rows : Int32
   inserted_rows : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 priv struct CellEdit {
@@ -278,7 +281,7 @@ fn revise_bytes(
   row : Observation,
   cells : Array[CellEdit],
 ) -> Bytes raise Fault {
-  let b = @buffer.Buffer(size_hint=row.raw.length())
+  let b = @buffer.Buffer(capacity=row.raw.length())
   let mut cursor = 0
   for cell in cells {
     let pos = row.plan_.offsets[cell.id]
@@ -288,11 +291,11 @@ fn revise_bytes(
       "prior value changed",
       at=row.pos + pos,
     )
-    b.write_bytes(row.raw[cursor:pos])
-    b.write_bytes(cell.next[:])
+    b.write_bytesview(row.raw[cursor:pos])
+    b.write_bytesview(cell.next[:])
     cursor = pos + cell.next.length()
   }
-  b.write_bytes(row.raw[cursor:])
+  b.write_bytesview(row.raw[cursor:])
   b.to_bytes()
 }
 
@@ -334,7 +337,7 @@ pub fn RevisionPlan::write_to(
 ///|
 pub fn RevisionPlan::encode(self : RevisionPlan) -> Bytes raise Fault {
   let out = @buffer.Buffer()
-  self.write_to(b => out.write_bytes(b[:]))
+  self.write_to(b => out.write_bytesview(b[:]))
   out.to_bytes()
 }
 

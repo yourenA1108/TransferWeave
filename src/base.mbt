@@ -1,8 +1,9 @@
 ///|
 /// Offset is zero based. -1 denotes a value or plan that has no source offset.
+#derive(@debug.Debug)
 pub suberror Fault {
   Invalid(String, Int32, String)
-} derive(@debug.Debug)
+}
 
 ///|
 fn[T] reject(code : String, detail : String, at~ : Int32 = -1) -> T raise Fault {
@@ -57,26 +58,29 @@ fn padding(n : Int32) -> Int32 {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) enum Encoding {
   Ascii
   Latin1
   Windows1252
   Utf8
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) enum Version {
   V5
   V8
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 /// Special codes use the actual XPORT byte as a character. Missing('.') is ordinary missing.
+#derive(Eq, @debug.Debug)
 pub(all) enum Value {
   Number(Double)
   Missing(Char)
   Text(String)
-} derive(Eq, @debug.Debug)
+}
 
 ///|
 /// Preserve the exact integer text for representable binary64 integers.

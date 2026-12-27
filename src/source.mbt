@@ -43,11 +43,11 @@ pub fn Source::read(self : Source, p : Int32, n : Int32) -> Bytes raise Fault {
   if n <= self.block {
     return self.part(p, n)
   }
-  let out = @buffer.Buffer(size_hint=n)
+  let out = @buffer.Buffer(capacity=n)
   let mut i = 0
   while i < n {
     let k = if n - i < self.block { n - i } else { self.block }
-    out.write_bytes(self.part(p + i, k)[:])
+    out.write_bytesview(self.part(p + i, k)[:])
     i += k
   }
   out.to_bytes()
@@ -136,11 +136,12 @@ fn Cursor::record(self : Cursor, tag : String) -> Bytes raise Fault {
 ///|
 /// Candidate counts are bounded by the last physical record. An all-space
 /// observation can be meaningful, even in an IBM numeric column.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct RowBounds {
   minimum : Int32
   maximum : Int32
   declared : Int32?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 fn row_bounds(

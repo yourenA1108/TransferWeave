@@ -4,13 +4,15 @@ test "strict job dispatch" {
   let b = encode(t.schema(), [t.row(0), t.row(1)])
   let sources = [Source::bytes(b)]
   let out = @buffer.Buffer()
-  let json = execute("{\"op\":\"migrate\"}", sources, c => out.write_bytes(c[:]))
+  let json = execute("{\"op\":\"migrate\"}", sources, c => {
+    out.write_bytesview(c[:])
+  })
   let restored = @buffer.Buffer()
   ignore(
     execute(
       "{\"op\":\"restore\"}",
       [Source::bytes(out.to_bytes())],
-      c => restored.write_bytes(c[:]),
+      c => restored.write_bytesview(c[:]),
       dictionary=json.stringify(),
     ),
   )

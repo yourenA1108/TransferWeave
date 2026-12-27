@@ -1,6 +1,6 @@
 name = "yourenA1108/transferweave"
 
-version = "0.3.5"
+version = "0.4.0"
 
 repository = "https://github.com/yourenA1108/TransferWeave"
 
@@ -13,5 +13,3 @@ description = "SAS XPORT V8 and V5 migration, raw projections and schema restora
 keywords = [ "xport", "sas", "statistics", "migration" ]
 
 source = "src"
-
-warnings = "-implicit_impl_as_method"

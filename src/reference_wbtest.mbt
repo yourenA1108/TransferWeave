@@ -42,7 +42,7 @@ test "reference comparison rejects late low-bit edits in direct and packed deliv
     let input = open_table(file)
     let target = @buffer.Buffer()
     let manifest = input
-      .deliver(chunk => target.write_bytes(chunk[:]), segmented=packed)
+      .deliver(chunk => target.write_bytesview(chunk[:]), segmented=packed)
       .manifest()
       .stringify()
     let legacy = Source::bytes(target.to_bytes())
@@ -90,7 +90,7 @@ test "reference comparison rejects late low-bit edits in direct and packed deliv
     parsed.verify_against(legacy, ref_table)
     let b = @buffer.Buffer()
     let restored = parsed.restore_checked_to(legacy, ref_table, c => {
-      b.write_bytes(c[:])
+      b.write_bytesview(c[:])
     })
     assert_eq(restored, meta)
     assert_eq(b.to_bytes(), file)
@@ -110,7 +110,7 @@ test "reference check validates empty tables, encoding, labels, counts and damag
     let source = encode(s, values)
     let original = open_table(source, encoding=Windows1252)
     let buf = @buffer.Buffer()
-    let d = original.deliver(c => buf.write_bytes(c[:]))
+    let d = original.deliver(c => buf.write_bytesview(c[:]))
     let old = buf.to_bytes()
     let legacy = Source::bytes(old)
     let mut writes = 0

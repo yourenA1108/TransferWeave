@@ -1,13 +1,14 @@
 ///|
 /// A byte-oriented streaming CSV reader for ASCII-compatible encodings.
 /// Both CRLF and LF are accepted. Bare CR is only valid inside quotes.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct CsvOptions {
   encoding : Encoding
   delimiter : Char
   block : Int32
   max_record : Int32
   max_fields : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 pub fn csv_options(
@@ -45,11 +46,12 @@ fn CsvOptions::validate(self : CsvOptions) -> Unit raise Fault {
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct CsvRecord {
   index : Int32
   offset : Int32
   fields : Array[String]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 priv enum CsvState {

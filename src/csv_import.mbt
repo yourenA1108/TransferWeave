@@ -1,10 +1,11 @@
 ///|
 /// Columns are resolved by the header, never guessed from sampled rows.
+#derive(Eq, @debug.Debug)
 pub(all) struct ImportOptions {
   csv : CsvOptions
   blank_missing : Bool
   trim_end : Bool
-} derive(Eq, @debug.Debug)
+}
 
 ///|
 pub fn import_options(
@@ -16,6 +17,7 @@ pub fn import_options(
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct ImportReport {
   rows : Int32
   bytes : Int32
@@ -23,7 +25,7 @@ pub(all) struct ImportReport {
   input_columns : Array[String]
   blank_numbers : Int32
   trimmed_strings : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 priv struct Importer {
@@ -91,7 +93,7 @@ fn Importer::row(self : Importer, r : CsvRecord) -> Bytes raise Fault {
     "record \{r.index} has \{r.fields.length()} columns, expected \{self.mapping.length()}",
     at=r.offset,
   )
-  let b = @buffer.Buffer(size_hint=l.width)
+  let b = @buffer.Buffer(capacity=l.width)
   for j, i in self.mapping {
     let field = l.meta.fields[j]
     try {
@@ -195,7 +197,7 @@ pub fn import_csv(
   options~ : ImportOptions = import_options(),
 ) -> Bytes raise Fault {
   let b = @buffer.Buffer()
-  plan_import(source, s, options~).write_to(chunk => b.write_bytes(chunk[:]))
+  plan_import(source, s, options~).write_to(chunk => b.write_bytesview(chunk[:]))
   b.to_bytes()
 }
 

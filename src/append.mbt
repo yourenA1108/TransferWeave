@@ -1,26 +1,29 @@
 ///|
 /// Match requires the same set of variable names, in any order.
 /// Union fills absent columns, Intersection keeps only common columns.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) enum Alignment {
   MatchNames
   Union
   Intersection
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) enum MetadataPolicy {
   Strict
   FillEmpty
   PreferFirst
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(@debug.Debug)
 pub(all) struct AppendOptions {
   alignment : Alignment
   metadata : MetadataPolicy
   dataset : String?
   source_column : String?
-} derive(@debug.Debug)
+}
 
 ///|
 pub fn append_options(
@@ -33,13 +36,14 @@ pub fn append_options(
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct Adjustment {
   input : Int32
   field : String
   attribute : String
   observed : String
   selected : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 pub struct AppendPlan {
@@ -305,11 +309,11 @@ pub fn plan_append(
 /// Widen an IBM fraction with low zero bytes, never by decoding to IEEE.
 /// Character fields use spaces. Both preserve the source value.
 fn copy_widened(out : @buffer.Buffer, field : Field, cell : BytesView) -> Unit {
-  out.write_bytes(cell)
+  out.write_bytesview(cell)
   let extra = field.width - cell.length()
   if extra > 0 {
     match field.kind {
-      Numeric => out.write_bytes(Bytes::make(extra, b'\x00')[:])
+      Numeric => out.write_bytesview(Bytes::make(extra, b'\x00')[:])
       Character => blanks(out, extra)
     }
   }
@@ -320,7 +324,7 @@ fn put_missing(out : @buffer.Buffer, field : Field) -> Unit {
   match field.kind {
     Numeric => {
       out.write_byte(b'.')
-      out.write_bytes(Bytes::make(field.width - 1, b'\x00')[:])
+      out.write_bytesview(Bytes::make(field.width - 1, b'\x00')[:])
     }
     Character => blanks(out, field.width)
   }
@@ -332,7 +336,7 @@ fn AppendPlan::map_row(
   k : Int32,
   row : Observation,
 ) -> Bytes raise Fault {
-  let out = @buffer.Buffer(size_hint=self.target.width)
+  let out = @buffer.Buffer(capacity=self.target.width)
   for j, i in self.indices[k] {
     let field = self.target.meta.fields[j]
     if i < 0 {
@@ -343,7 +347,7 @@ fn AppendPlan::map_row(
     }
   }
   if self.source_column is Some(_) {
-    out.write_bytes(encode_number(Number((k + 1).to_double()))[:])
+    out.write_bytesview(encode_number(Number((k + 1).to_double()))[:])
   }
   out.to_bytes()
 }
@@ -377,6 +381,6 @@ pub fn append(
 ) -> Bytes raise Fault {
   let plan = plan_append(tables, options~)
   let out = @buffer.Buffer()
-  plan.write_to(b => out.write_bytes(b[:]))
+  plan.write_to(b => out.write_bytesview(b[:]))
   out.to_bytes()
 }

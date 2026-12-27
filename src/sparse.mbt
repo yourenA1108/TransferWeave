@@ -1,20 +1,22 @@
 ///|
 /// A half-open region relative to the start of a row. Adjacent requested
 /// cells may share a fetch even when separated by up to gap bytes.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct Region {
   start : Int32
   length : Int32
   fields : Array[String]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct ReadCost {
   filter_regions : Array[Region]
   result_regions : Array[Region]
   filter_bytes : Int32
   result_bytes : Int32
   full_width : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 priv struct Gather {
@@ -158,19 +160,20 @@ fn Gather::fetch(
   if self.regions.is_empty() {
     return { plan_: t.plan(), pos, raw: b""[:], }
   }
-  let out = @buffer.Buffer(size_hint=self.bytes)
+  let out = @buffer.Buffer(capacity=self.bytes)
   for r in self.regions {
-    out.write_bytes(source.read(pos + r.start, r.length)[:])
+    out.write_bytesview(source.read(pos + r.start, r.length)[:])
   }
   { plan_: self.selected.unwrap(), pos, raw: out.to_bytes()[:], }
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct SparseResult {
   scan : ScanResult
   payload_bytes : Int32
   regions : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 pub fn SparsePlan::scan(

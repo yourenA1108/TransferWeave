@@ -1,6 +1,7 @@
 ///|
 /// first/length count input rows. skip/limit apply after filtering.
 /// An absent length scans to the end. Empty columns selects all.
+#derive(@debug.Debug)
 pub(all) struct Query {
   columns : Array[String]
   filter : Predicate
@@ -9,7 +10,7 @@ pub(all) struct Query {
   skip : Int32
   limit : Int32?
   budget : Int32
-} derive(@debug.Debug)
+}
 
 ///|
 pub fn query(
@@ -25,12 +26,13 @@ pub fn query(
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct ScanResult {
   examined : Int32
   matched : Int32
   emitted : Int32
   stopped : Bool
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 priv struct Execution {
@@ -180,7 +182,7 @@ pub fn Table::project_to(
     let out = @buffer.Buffer()
     for i in plan.ids {
       ignore(row.get(i))
-      out.write_bytes(row.cell(i))
+      out.write_bytesview(row.cell(i))
     }
     w.copy_rows(out.to_bytes())
     true
@@ -192,7 +194,7 @@ pub fn Table::project_to(
 ///|
 pub fn Table::project(self : Table, q : Query) -> Bytes raise Fault {
   let out = @buffer.Buffer()
-  ignore(self.project_to(q, b => out.write_bytes(b[:])))
+  ignore(self.project_to(q, b => out.write_bytesview(b[:])))
   out.to_bytes()
 }
 

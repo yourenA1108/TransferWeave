@@ -2,22 +2,24 @@
 /// CSV is a text view by default. A decimal rendering can collapse two
 /// IBM fractions into one value. This audit tests the actual formatter,
 /// decimal reader and target field together, without retaining all rows.
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct CsvIssue {
   row : Int32
   column : String
   reason : String
   original_hex : String
   reconstructed_hex : String?
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct CsvAudit {
   scan : ScanResult
   numeric_changes : Int32
   text_changes : Int32
   unrepresentable : Int32
   samples : Array[CsvIssue]
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
 pub fn CsvAudit::lossless(self : CsvAudit) -> Bool {
@@ -38,7 +40,7 @@ fn csv_reconstruct(
     Numeric => parse_numeric(plain)
     Character => Text(plain)
   }
-  let result = @buffer.Buffer(size_hint=f.width)
+  let result = @buffer.Buffer(capacity=f.width)
   f.write(result, reconstructed, enc, false)
   result.to_bytes()
 }

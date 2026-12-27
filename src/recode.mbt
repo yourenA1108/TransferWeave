@@ -1,6 +1,7 @@
 ///|
 /// An explicit column transform, applied before writing. Auto-sizing uses
 /// actual encoded lengths, including values in the last input block.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct ColumnEdit {
   source : String
   name : String?
@@ -8,7 +9,7 @@ pub(all) struct ColumnEdit {
   width : Int32?
   format : Format?
   informat : Format?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 pub fn column_edit(
@@ -23,20 +24,22 @@ pub fn column_edit(
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) enum Sizing {
   Preserve
   Grow
   Compact
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(@debug.Debug)
 pub(all) struct RecodeOptions {
   encoding : Encoding?
   sizing : Sizing
   columns : Array[ColumnEdit]
   dataset : String?
   label : String?
-} derive(@debug.Debug)
+}
 
 ///|
 pub fn recode_options(
@@ -50,13 +53,14 @@ pub fn recode_options(
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct WidthReport {
   field : String
   source_width : Int32
   required : Int32
   output_width : Int32
   widest_row : Int32?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 pub struct RecodePlan {
@@ -216,7 +220,7 @@ fn RecodePlan::convert(
   self : RecodePlan,
   row : Observation,
 ) -> Bytes raise Fault {
-  let out = @buffer.Buffer(size_hint=self.target.width)
+  let out = @buffer.Buffer(capacity=self.target.width)
   for j, i in self.ids {
     let field = self.target.meta.fields[j]
     match field.kind {
@@ -231,7 +235,7 @@ fn RecodePlan::convert(
             "source-changed",
             "numeric value no longer fits",
           )
-          out.write_bytes(cell[:field.width])
+          out.write_bytesview(cell[:field.width])
         } else {
           copy_widened(out, field, cell)
         }
@@ -263,6 +267,6 @@ pub fn RecodePlan::write_to(
 ///|
 pub fn recode(t : Table, options : RecodeOptions) -> Bytes raise Fault {
   let out = @buffer.Buffer()
-  plan_recode(t, options).write_to(b => out.write_bytes(b[:]))
+  plan_recode(t, options).write_to(b => out.write_bytesview(b[:]))
   out.to_bytes()
 }

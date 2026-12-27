@@ -2,6 +2,7 @@
 /// Stored numeric comparisons break binary64 ties using the source bytes.
 /// Standalone Value comparisons have no wire data. Missing numbers are ordered
 /// ._ < . < .A < ... < .Z < finite numbers, as in SAS.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) enum Relation {
   Equal
   NotEqual
@@ -9,9 +10,10 @@ pub(all) enum Relation {
   AtMost
   Greater
   AtLeast
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, @debug.Debug)
 pub(all) enum Predicate {
   Always
   Check(String, Relation, Value)
@@ -24,7 +26,7 @@ pub(all) enum Predicate {
   All(Array[Predicate])
   Any(Array[Predicate])
   Negate(Predicate)
-} derive(ToJson, @debug.Debug)
+}
 
 ///|
 fn missing_order(c : Char) -> Int32 {

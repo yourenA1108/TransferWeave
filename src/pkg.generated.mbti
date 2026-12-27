@@ -29,7 +29,7 @@ pub fn encode(Schema, Array[Array[Value]], truncate? : Bool) -> Bytes raise Faul
 
 pub fn encode_number(Value, width? : Int32, truncate? : Bool) -> Bytes raise Fault
 
-pub fn execute(String, Array[Source], (Bytes) -> Unit raise Fault, dictionary? : String) -> Json raise Fault
+pub fn execute(String, Array[Source], (Bytes) -> Unit raise Fault, dictionary? : String) -> @json.Json raise Fault
 
 pub fn import_csv(Source, Schema, options? : ImportOptions) -> Bytes raise Fault
 
@@ -78,32 +78,36 @@ pub fn recode_options(encoding? : Encoding, sizing? : Sizing, columns? : Array[C
 pub fn schema(String, Array[Field], version? : Version, encoding? : Encoding, label? : String) -> Schema
 
 // Errors
+#derive(@debug.Debug)
 pub suberror Fault {
   Invalid(String, Int32, String)
-} derive(@debug.Debug)
+}
 pub fn Fault::description(Self) -> String
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Adjustment {
   input : Int32
   field : String
   attribute : String
   observed : String
   selected : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum Alignment {
   MatchNames
   Union
   Intersection
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(@debug.Debug)
 pub(all) struct AppendOptions {
   alignment : Alignment
   metadata : MetadataPolicy
   dataset : String?
   source_column : String?
-} derive(@debug.Debug)
+}
 
 pub struct AppendPlan {
   rows : Int32
@@ -113,6 +117,7 @@ pub fn AppendPlan::changes(Self) -> Array[Adjustment]
 pub fn AppendPlan::schema(Self) -> Schema
 pub fn AppendPlan::write_to(Self, (Bytes) -> Unit raise Fault, budget? : Int32) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CellDifference {
   left_row : Int32
   right_row : Int32
@@ -122,15 +127,17 @@ pub(all) struct CellDifference {
   right : Value?
   left_hex : String
   right_hex : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Change {
   field : String
   attribute : String
   before : String
   after : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ColumnEdit {
   source : String
   name : String?
@@ -138,8 +145,9 @@ pub(all) struct ColumnEdit {
   width : Int32?
   format : Format?
   informat : Format?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(@debug.Debug)
 pub(all) struct Comparison {
   keys : Array[String]
   absolute : Double
@@ -147,46 +155,50 @@ pub(all) struct Comparison {
   samples : Int32
   max_rows : Int32
   max_key_bytes : Int32
-} derive(@debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvAudit {
   scan : ScanResult
   numeric_changes : Int32
   text_changes : Int32
   unrepresentable : Int32
   samples : Array[CsvIssue]
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn CsvAudit::lossless(Self) -> Bool
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvIssue {
   row : Int32
   column : String
   reason : String
   original_hex : String
   reconstructed_hex : String?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvOptions {
   encoding : Encoding
   delimiter : Char
   block : Int32
   max_record : Int32
   max_fields : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct CsvRecord {
   index : Int32
   offset : Int32
   fields : Array[String]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct Delivery {
   file : Fingerprint
   mapping : Fingerprint
   // private fields
 }
-pub fn Delivery::dictionary(Self) -> Json
-pub fn Delivery::manifest(Self) -> Json
+pub fn Delivery::dictionary(Self) -> @json.Json
+pub fn Delivery::manifest(Self) -> @json.Json
 pub fn Delivery::parse(String) -> Self raise Fault
 pub fn Delivery::restore_checked_to(Self, Source, Table, (Bytes) -> Unit raise Fault) -> Schema raise Fault
 pub fn Delivery::restore_to(Self, Source, (Bytes) -> Unit raise Fault) -> Schema raise Fault
@@ -194,18 +206,20 @@ pub fn Delivery::rows(Self) -> Int32
 pub fn Delivery::segmented(Self) -> Bool
 pub fn Delivery::verify_against(Self, Source, Table) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Dictionary {
   revision : Int32
   original : Schema
   legacy : Schema
   rows : Int32
   changes : Array[Change]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Dictionary::bind(Self, Source, single_dataset? : Bool) -> Table raise Fault
 pub fn Dictionary::parse(String) -> Self raise Fault
 pub fn Dictionary::serialize(Self) -> String raise Fault
 pub fn Dictionary::validate(Self) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Difference {
   schema_changes : Array[Change]
   compared_rows : Int32
@@ -217,7 +231,7 @@ pub(all) struct Difference {
   different_bytes : Int32
   within_tolerance : Int32
   samples : Array[CellDifference]
-} derive(Eq, ToJson, @debug.Debug)
+}
 pub fn Difference::identical(Self) -> Bool
 
 pub struct Directory {
@@ -229,15 +243,17 @@ pub struct Directory {
 pub fn Directory::bind(Self, rows? : Int32) -> Table raise Fault
 pub fn Directory::schema(Self) -> Schema
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum Encoding {
   Ascii
   Latin1
   Windows1252
   Utf8
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Encoding::decode(Self, BytesView, offset? : Int32) -> String raise Fault
 pub fn Encoding::encode(Self, String) -> Bytes raise Fault
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Field {
   name : String
   kind : Kind
@@ -246,8 +262,9 @@ pub(all) struct Field {
   format : Format
   informat : Format
   right : Bool
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct FieldProfile {
   name : String
   present : Int32
@@ -258,40 +275,45 @@ pub(all) struct FieldProfile {
   categories : Array[Frequency]?
   categories_overflow : Bool
   minimum_width : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Fingerprint {
   bytes : Int32
   crc32 : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Format {
   name : String
   width : Int32
   decimals : Int32
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Format::new(String, width? : Int32, decimals? : Int32) -> Self
 pub fn Format::parse(String) -> Self raise Fault
 pub fn Format::statement(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Frequency {
   value : Value
   rounded_hex : String?
   count : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct GroupProfile {
   keys : Array[Value]
   rounded_key_hex : Map[String, String]
   rows : Int32
   fields : Array[FieldProfile]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ImportOptions {
   csv : CsvOptions
   blank_missing : Bool
   trim_end : Bool
-} derive(Eq, @debug.Debug)
+}
 
 pub struct ImportPlan {
   // private fields
@@ -300,6 +322,7 @@ pub fn ImportPlan::report(Self) -> ImportReport
 pub fn ImportPlan::schema(Self) -> Schema
 pub fn ImportPlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ImportReport {
   rows : Int32
   bytes : Int32
@@ -307,22 +330,25 @@ pub(all) struct ImportReport {
   input_columns : Array[String]
   blank_numbers : Int32
   trimmed_strings : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct JoinCounts {
   matched : Int32
   left_only : Int32
   right_only : Int32
   written : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum JoinMode {
   Inner
   Left
   Full
   RequireBoth
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(@debug.Debug)
 pub(all) struct JoinOptions {
   keys : Array[String]
   mode : JoinMode
@@ -331,7 +357,7 @@ pub(all) struct JoinOptions {
   dataset : String?
   max_rows : Int32
   max_key_bytes : Int32
-} derive(@debug.Debug)
+}
 
 pub struct JoinPlan {
   counts : JoinCounts
@@ -347,17 +373,20 @@ pub struct KeyIndex {
 pub fn KeyIndex::get(Self, Array[Value], columns? : Array[String]) -> Array[Value]? raise Fault
 pub fn KeyIndex::lookup(Self, Array[Value]) -> Int32? raise Fault
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum Kind {
   Numeric
   Character
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum MetadataPolicy {
   Strict
   FillEmpty
   PreferFirst
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct NumericSummary {
   minimum : Double
   maximum : Double
@@ -368,8 +397,9 @@ pub(all) struct NumericSummary {
   integral_count : Int32
   exact_integral_count : Int32
   inexact_binary64 : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Origin {
   system : String
   release : String
@@ -379,8 +409,9 @@ pub(all) struct Origin {
   numeric_first_positions : Bool
   descriptor_size : Int32
   extended : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PackedDictionary {
   revision : Int32
   original : Schema
@@ -388,16 +419,18 @@ pub(all) struct PackedDictionary {
   rows : Int32
   groups : Array[SegmentGroup]
   changes : Array[Change]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn PackedDictionary::bind(Self, Source, single_dataset? : Bool) -> Table raise Fault
 pub fn PackedDictionary::parse(String) -> Self raise Fault
 pub fn PackedDictionary::validate(Self) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum Payload {
   Direct(Dictionary)
   Segmented(PackedDictionary)
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(@debug.Debug, @json.ToJson)
 pub(all) enum Predicate {
   Always
   Check(String, Relation, Value)
@@ -410,22 +443,25 @@ pub(all) enum Predicate {
   All(Array[Predicate])
   Any(Array[Predicate])
   Negate(Predicate)
-} derive(ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Profile {
   scan : ScanResult
   group_by : Array[String]
   groups : Array[GroupProfile]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(@debug.Debug)
 pub(all) struct ProfileOptions {
   group_by : Array[String]
   max_groups : Int32
   max_categories : Int32
   max_entries : Int32
   max_bytes : Int32
-} derive(@debug.Debug)
+}
 
+#derive(@debug.Debug)
 pub(all) struct Query {
   columns : Array[String]
   filter : Predicate
@@ -434,23 +470,25 @@ pub(all) struct Query {
   skip : Int32
   limit : Int32?
   budget : Int32
-} derive(@debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ReadCost {
   filter_regions : Array[Region]
   result_regions : Array[Region]
   filter_bytes : Int32
   result_bytes : Int32
   full_width : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(@debug.Debug)
 pub(all) struct RecodeOptions {
   encoding : Encoding?
   sizing : Sizing
   columns : Array[ColumnEdit]
   dataset : String?
   label : String?
-} derive(@debug.Debug)
+}
 
 pub struct RecodePlan {
   // private fields
@@ -459,12 +497,14 @@ pub fn RecodePlan::schema(Self) -> Schema
 pub fn RecodePlan::widths(Self) -> Array[WidthReport]
 pub fn RecodePlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Region {
   start : Int32
   length : Int32
   fields : Array[String]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum Relation {
   Equal
   NotEqual
@@ -472,20 +512,23 @@ pub(all) enum Relation {
   AtMost
   Greater
   AtLeast
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Replacement {
   column : String
   expected : Value
   replacement : Value
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum Revision {
   Update(Array[Value], Array[Replacement])
   Remove(Array[Value], Array[Value])
   Insert(Array[Value])
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct RevisionInfo {
   source_rows : Int32
   output_rows : Int32
@@ -493,7 +536,7 @@ pub(all) struct RevisionInfo {
   changed_cells : Int32
   deleted_rows : Int32
   inserted_rows : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct RevisionPlan {
   info : RevisionInfo
@@ -504,19 +547,22 @@ pub fn RevisionPlan::encode(Self) -> Bytes raise Fault
 pub fn RevisionPlan::keys(Self) -> Array[String]
 pub fn RevisionPlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct RowBounds {
   minimum : Int32
   maximum : Int32
   declared : Int32?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ScanResult {
   examined : Int32
   matched : Int32
   emitted : Int32
   stopped : Bool
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Schema {
   version : Version
   encoding : Encoding
@@ -524,24 +570,26 @@ pub(all) struct Schema {
   label : String
   dataset_type : String
   fields : Array[Field]
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 pub fn Schema::differences(Self, Self) -> Array[Change] raise Fault
 pub fn Schema::pack(Self, Array[Value], truncate? : Bool) -> Bytes raise Fault
 pub fn Schema::row_width(Self) -> Int32 raise Fault
 pub fn Schema::select(Self, Array[String]) -> Self raise Fault
 pub fn Schema::unpack(Self, Bytes) -> Array[Value] raise Fault
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct SegmentGroup {
   source_index : Int32
   first : Int32
   count : Int32
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum Sizing {
   Preserve
   Grow
   Compact
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct Source {
   size : Int32
@@ -561,11 +609,12 @@ pub fn SparsePlan::collect(Self, maximum? : Int32) -> Array[Array[Value]] raise 
 pub fn SparsePlan::cost(Self) -> ReadCost
 pub fn SparsePlan::scan(Self, (Int32, Array[Value]) -> Bool raise Fault) -> SparseResult raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct SparseResult {
   scan : ScanResult
   payload_bytes : Int32
   regions : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct Table {
   rows : Int32
@@ -602,6 +651,7 @@ pub fn Table::upgrade_to(Self, (Bytes) -> Unit raise Fault, budget? : Int32) -> 
 pub fn Table::value(Self, Int32, String) -> Value raise Fault
 pub fn Table::verify(Self, budget? : Int32) -> Unit raise Fault
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct TextSummary {
   shortest_bytes : Int32
   longest_bytes : Int32
@@ -609,38 +659,42 @@ pub(all) struct TextSummary {
   non_ascii : Int32
   control_chars : Int32
   at_capacity : Int32
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug)
 pub(all) enum Value {
   Number(Double)
   Missing(Char)
   Text(String)
-} derive(Eq, @debug.Debug)
+}
 pub fn Value::is_missing(Self) -> Bool
 pub fn Value::matches(Self, Relation, Self) -> Bool raise Fault
 pub fn Value::render(Self) -> String
-pub impl ToJson for Value
+pub impl @json.ToJson for Value
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum Version {
   V5
   V8
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct WidthReport {
   field : String
   source_width : Int32
   required : Int32
   output_width : Int32
   widest_row : Int32?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct WireChange {
   within_cell : Int32
   left_offset : Int32?
   right_offset : Int32?
   left_byte : Int32?
   right_byte : Int32?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct Writer {
   expected : Int32

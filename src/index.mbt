@@ -29,16 +29,16 @@ fn key_piece(
       let data = @utf8.encode(text)
       out.write_byte(b'C')
       out.write_int_be(data.length())
-      out.write_bytes(data[:])
+      out.write_bytesview(data[:])
     }
     Numeric => {
       let value = decode_number(raw)
       require(!value.is_missing(), "key", "missing numeric key")
       out.write_byte(b'N')
       if value == Number(0.0) {
-        out.write_bytes(Bytes::make(8, b'\x00')[:])
+        out.write_bytesview(Bytes::make(8, b'\x00')[:])
       } else {
-        out.write_bytes(raw)
+        out.write_bytesview(raw)
         for _ in raw.length()..<8 {
           out.write_byte(b'\x00')
         }

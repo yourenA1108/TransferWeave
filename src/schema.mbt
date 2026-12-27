@@ -1,15 +1,17 @@
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) enum Kind {
   Numeric
   Character
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct Format {
   name : String
   width : Int32
   decimals : Int32
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 pub fn Format::new(
@@ -126,6 +128,7 @@ fn Format::validate(self : Format, v : Version) -> Unit raise Fault {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct Field {
   name : String
   kind : Kind
@@ -134,7 +137,7 @@ pub(all) struct Field {
   format : Format
   informat : Format
   right : Bool
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 pub fn numeric(
@@ -168,6 +171,7 @@ pub fn character(name : String, width : Int32, label~ : String = "") -> Field {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct Schema {
   version : Version
   encoding : Encoding
@@ -175,7 +179,7 @@ pub(all) struct Schema {
   label : String
   dataset_type : String
   fields : Array[Field]
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 pub fn schema(
@@ -426,11 +430,11 @@ fn Field::write(
         "width",
         "value does not fit \{self.name}",
       )
-      out.write_bytes(raw[:])
+      out.write_bytesview(raw[:])
       blanks(out, self.width - raw.length())
     }
     (Numeric, _) =>
-      out.write_bytes(encode_number(v, width=self.width, truncate~)[:])
+      out.write_bytesview(encode_number(v, width=self.width, truncate~)[:])
     _ => reject("type", "string required for \{self.name}")
   }
 }
@@ -453,7 +457,7 @@ fn Layout::pack(
     "arity",
     "expected \{self.offsets.length()} values",
   )
-  let out = @buffer.Buffer(size_hint=self.width)
+  let out = @buffer.Buffer(capacity=self.width)
   for i, f in self.meta.fields {
     f.write(out, values[i], self.meta.encoding, truncate)
   }

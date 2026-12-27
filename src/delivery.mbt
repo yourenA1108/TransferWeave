@@ -35,10 +35,11 @@ fn StreamCheck::update(self : StreamCheck, b : Bytes) -> Unit raise Fault {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct Fingerprint {
   bytes : Int32
   crc32 : String
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 fn StreamCheck::finish(self : StreamCheck) -> Fingerprint {
@@ -67,10 +68,11 @@ fn json_fingerprint(j : Json) -> Fingerprint raise Fault {
 }
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) enum Payload {
   Direct(Dictionary)
   Segmented(PackedDictionary)
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 pub struct Delivery {

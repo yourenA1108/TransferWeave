@@ -1,6 +1,7 @@
 ///|
 /// Numeric summaries exclude all SAS missing codes. The exact missing
 /// histogram and wire precision report remain available separately.
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct NumericSummary {
   minimum : Double
   maximum : Double
@@ -11,9 +12,10 @@ pub(all) struct NumericSummary {
   integral_count : Int32
   exact_integral_count : Int32
   inexact_binary64 : Int32
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct TextSummary {
   shortest_bytes : Int32
   longest_bytes : Int32
@@ -21,16 +23,18 @@ pub(all) struct TextSummary {
   non_ascii : Int32
   control_chars : Int32
   at_capacity : Int32
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct Frequency {
   value : Value
   rounded_hex : String?
   count : Int32
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct FieldProfile {
   name : String
   present : Int32
@@ -41,31 +45,34 @@ pub(all) struct FieldProfile {
   categories : Array[Frequency]?
   categories_overflow : Bool
   minimum_width : Int32
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct GroupProfile {
   keys : Array[Value]
   rounded_key_hex : Map[String, String]
   rows : Int32
   fields : Array[FieldProfile]
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(ToJson, Eq, @debug.Debug)
 pub(all) struct Profile {
   scan : ScanResult
   group_by : Array[String]
   groups : Array[GroupProfile]
-} derive(ToJson, Eq, @debug.Debug)
+}
 
 ///|
+#derive(@debug.Debug)
 pub(all) struct ProfileOptions {
   group_by : Array[String]
   max_groups : Int32
   max_categories : Int32
   max_entries : Int32
   max_bytes : Int32
-} derive(@debug.Debug)
+}
 
 ///|
 pub fn profile_options(

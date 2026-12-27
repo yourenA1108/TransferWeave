@@ -11,6 +11,7 @@ extern "js" fn send(b : Bytes) -> Unit =
   #| b => globalThis.transferWeaveHost.send(b)
 
 ///|
+#export_name("run")
 pub fn run(
   request : String,
   count : Int32,

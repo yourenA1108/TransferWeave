@@ -1,20 +1,22 @@
 ///|
 /// Metadata adjustments stored outside a legacy file. No row values are embedded.
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct Change {
   field : String
   attribute : String
   before : String
   after : String
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct Dictionary {
   revision : Int32
   original : Schema
   legacy : Schema
   rows : Int32
   changes : Array[Change]
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 fn record_change(
@@ -203,13 +205,35 @@ pub fn Dictionary::serialize(self : Dictionary) -> String raise Fault {
 }
 
 ///|
+// Core's default depth is compiler-dependent. Bound container nesting before
+// parsing, including on the older recursive parser. Leave JSON grammar to core.
+fn check_json_depth(s : String) -> Unit raise Fault {
+  let mut depth = 0
+  let mut quoted = false
+  let mut escaped = false
+  for c in s {
+    if escaped {
+      escaped = false
+    } else if quoted && c == '\\' {
+      escaped = true
+    } else if c == '"' {
+      quoted = !quoted
+    } else if !quoted {
+      if c == '[' || c == '{' {
+        depth += 1
+        require(depth <= 64, "json", "JSON exceeds 64 nested containers")
+      } else if c == ']' || c == '}' {
+        depth -= 1
+        require(depth >= 0, "json", "unexpected closing delimiter")
+      }
+    }
+  }
+}
+
+///|
 fn parse_json(s : String) -> Json raise Fault {
-  @json.parse(
-    s[:],
-    max_nesting_depth=64,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
+  check_json_depth(s)
+  @json.parse(s[:], reject_duplicate_keys=true, preserve_number_repr=true) catch {
     _ => reject("json", "invalid JSON or duplicate key")
   }
 }
@@ -342,7 +366,7 @@ pub fn Table::migrate_to(
 ///|
 pub fn Table::migrate(self : Table) -> (Bytes, Dictionary) raise Fault {
   let b = @buffer.Buffer()
-  let dict = self.migrate_to(chunk => b.write_bytes(chunk[:]))
+  let dict = self.migrate_to(chunk => b.write_bytesview(chunk[:]))
   (b.to_bytes(), dict)
 }
 
@@ -360,7 +384,7 @@ pub fn Table::restore_to(
 ///|
 pub fn Table::restore(self : Table, d : Dictionary) -> Bytes raise Fault {
   let b = @buffer.Buffer()
-  self.restore_to(d, chunk => b.write_bytes(chunk[:]))
+  self.restore_to(d, chunk => b.write_bytesview(chunk[:]))
   b.to_bytes()
 }
 
@@ -378,6 +402,6 @@ pub fn Table::upgrade_to(
 ///|
 pub fn Table::upgrade(self : Table) -> Bytes raise Fault {
   let b = @buffer.Buffer()
-  self.upgrade_to(chunk => b.write_bytes(chunk[:]))
+  self.upgrade_to(chunk => b.write_bytesview(chunk[:]))
   b.to_bytes()
 }

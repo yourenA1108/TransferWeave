@@ -12,7 +12,7 @@ test "same schema, different observations must not share a delivery" {
   let t = sample()
   for segmented in [true, false] {
     let b = @buffer.Buffer()
-    let d = t.deliver(raw => b.write_bytes(raw[:]), segmented~)
+    let d = t.deliver(raw => b.write_bytesview(raw[:]), segmented~)
     let j = d.manifest().stringify()
     let verified = Delivery::parse(j)
     let original = b.to_bytes()

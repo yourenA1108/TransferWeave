@@ -7,7 +7,7 @@ fn put_word(b : @buffer.Buffer, n : Int32) -> Unit {
 ///|
 fn put_fixed(out : @buffer.Buffer, b : Bytes, width : Int32) -> Unit {
   let n = if b.length() > width { width } else { b.length() }
-  out.write_bytes(b[:n])
+  out.write_bytesview(b[:n])
   blanks(out, width - n)
 }
 
@@ -22,9 +22,9 @@ fn header(
   tag : String,
   param~ : String = "000000000000000000000000000000",
 ) -> Unit {
-  out.write_bytes(b"HEADER RECORD*******"[:])
+  out.write_bytesview(b"HEADER RECORD*******"[:])
   ascii_field(out, tag, 8)
-  out.write_bytes(b"HEADER RECORD!!!!!!!"[:])
+  out.write_bytesview(b"HEADER RECORD!!!!!!!"[:])
   ascii_field(out, param, 32)
 }
 
@@ -79,9 +79,9 @@ fn write_descriptor(
         f.informat.name.length()
       },
     )
-    out.write_bytes(Bytes::make(14, b'\x00')[:])
+    out.write_bytesview(Bytes::make(14, b'\x00')[:])
   } else {
-    out.write_bytes(Bytes::make(52, b'\x00')[:])
+    out.write_bytesview(Bytes::make(52, b'\x00')[:])
   }
 }
 
@@ -111,11 +111,11 @@ fn extended_record(
     put_word(out, fmt.length())
     put_word(out, inf.length())
   }
-  out.write_bytes(name[:])
-  out.write_bytes(label[:])
+  out.write_bytesview(name[:])
+  out.write_bytesview(label[:])
   if v9 {
-    out.write_bytes(fmt[:])
-    out.write_bytes(inf[:])
+    out.write_bytesview(fmt[:])
+    out.write_bytesview(inf[:])
   }
 }
 
@@ -306,7 +306,7 @@ pub fn encode(
   truncate~ : Bool = false,
 ) -> Bytes raise Fault {
   let out = @buffer.Buffer()
-  let w = Writer::new(s, rows.length(), b => out.write_bytes(b[:]))
+  let w = Writer::new(s, rows.length(), b => out.write_bytesview(b[:]))
   for row in rows {
     w.push(row, truncate~)
   }

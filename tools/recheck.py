@@ -1,7 +1,6 @@
 """Reproduce the local checks from either a Git checkout or an unpacked source archive."""
 import argparse
 from pathlib import Path
-from toolchain import RC2, WARNINGS
 import subprocess
 import sys
 
@@ -15,7 +14,16 @@ args = parser.parse_args()
 
 def run(*cmd):
     print('\n$',subprocess.list2cmdline(list(map(str,cmd))),flush=True)
-    subprocess.run(cmd,check=True,cwd=root)
+    if cmd[0]!='moon':
+        subprocess.run(cmd,check=True,cwd=root)
+        return
+    # Manifest/linker warnings may be emitted by moon itself even under --deny-warn.
+    process=subprocess.run(cmd,cwd=root,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    sys.stdout.buffer.write(process.stdout)
+    sys.stdout.buffer.flush()
+    process.check_returncode()
+    if any(line.lstrip().lower().startswith((b'warning:',b'warning [')) for line in process.stdout.splitlines()):
+        raise SystemExit('moon emitted a warning outside compiler diagnostics')
 
 def script(name,*options):
     run(sys.executable,'tools/'+name+'.py',*options)
@@ -25,21 +33,13 @@ def interfaces():
 before=interfaces()
 run('moon','version','--all')
 run('node','--version')
-if RC2:
-    print("RC2 compatibility run: deprecation diagnostics 20/27 are non-blocking. "
-          "Format and .mbti snapshots use the 0.10.17 release compiler.", flush=True)
-    run('moon','check','--target','js,wasm-gc,wasm','--no-mbti')
-else:
-    run('moon','fmt','--check')
+run('moon','fmt','--check')
 for backend in ['wasm-gc','js','wasm']:
     for command in ['check','build','test']:
         mode=['--release'] if command=='build' else []
-        if RC2 and command=='check':
-            mode.append('--no-mbti')
-        run('moon',command,'--target',backend,*WARNINGS,*mode)
-    run('moon','run','src/demo','--target',backend,*WARNINGS)
-if not RC2:
-    run('moon','info')
+        run('moon',command,'--target',backend,'--deny-warn',*mode)
+    run('moon','run','src/demo','--target',backend,'--deny-warn')
+run('moon','info')
 if not before or before!=interfaces():
     raise SystemExit('generated API changed; review the local .mbti files')
 run('node','tools/stress.mjs')

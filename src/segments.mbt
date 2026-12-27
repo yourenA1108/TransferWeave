@@ -1,13 +1,15 @@
 ///|
 /// Explicit long-string carrier for V5-only transport. Normal migration
 /// stays strict. Each carrier cell is readable ASCII length + text + blanks.
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct SegmentGroup {
   source_index : Int32
   first : Int32
   count : Int32
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, FromJson, @debug.Debug)
 pub(all) struct PackedDictionary {
   revision : Int32
   original : Schema
@@ -15,7 +17,7 @@ pub(all) struct PackedDictionary {
   rows : Int32
   groups : Array[SegmentGroup]
   changes : Array[Change]
-} derive(Eq, ToJson, FromJson, @debug.Debug)
+}
 
 ///|
 fn segment_count(field : Field, enc : Encoding) -> Int32 {
@@ -173,7 +175,7 @@ fn pack_long_text(
     let end = split_at_character(cell, first, enc)
     let n = end - first
     ascii_field(out, left_pad(n, 3, '0'), 3)
-    out.write_bytes(cell[first:end])
+    out.write_bytesview(cell[first:end])
     blanks(out, 197 - n)
     first = end
   }
@@ -186,13 +188,13 @@ fn PackedDictionary::split_row(
   row : Observation,
   width : Int32,
 ) -> Bytes raise Fault {
-  let out = @buffer.Buffer(size_hint=width)
+  let out = @buffer.Buffer(capacity=width)
   for group in self.groups {
     let i = group.source_index
     ignore(row.get(i))
     let raw = row.cell(i)
     if group.count == 1 {
-      out.write_bytes(raw)
+      out.write_bytesview(raw)
     } else {
       pack_long_text(out, raw, group.count, self.original.encoding)
     }
@@ -230,7 +232,7 @@ pub fn Table::pack_legacy(
   self : Table,
 ) -> (Bytes, PackedDictionary) raise Fault {
   let b = @buffer.Buffer()
-  let d = self.pack_to(chunk => b.write_bytes(chunk[:]))
+  let d = self.pack_to(chunk => b.write_bytesview(chunk[:]))
   (b.to_bytes(), d)
 }
 
@@ -242,7 +244,7 @@ fn join_long_text(
   width : Int32,
   enc : Encoding,
 ) -> Unit raise Fault {
-  let field = @buffer.Buffer(size_hint=width)
+  let field = @buffer.Buffer(capacity=width)
   let lengths = []
   for j in 0..<g.count {
     let index = g.first + j
@@ -267,7 +269,7 @@ fn join_long_text(
     )
     ignore(enc.decode(cell[3:3 + n], offset=at + 3))
     lengths.push(n)
-    field.write_bytes(cell[3:3 + n])
+    field.write_bytesview(cell[3:3 + n])
   }
   require(
     field.length() == width,
@@ -287,7 +289,7 @@ fn join_long_text(
     )
     first = end
   }
-  out.write_bytes(bytes[:])
+  out.write_bytesview(bytes[:])
 }
 
 ///|
@@ -296,12 +298,12 @@ fn PackedDictionary::join_row(
   row : Observation,
   width : Int32,
 ) -> Bytes raise Fault {
-  let out = @buffer.Buffer(size_hint=width)
+  let out = @buffer.Buffer(capacity=width)
   for g in self.groups {
     let f = self.original.fields[g.source_index]
     if g.count == 1 {
       ignore(row.get(g.first))
-      out.write_bytes(row.cell(g.first))
+      out.write_bytesview(row.cell(g.first))
     } else {
       join_long_text(out, row, g, f.width, self.original.encoding)
     }
@@ -347,6 +349,6 @@ pub fn Table::unpack_legacy(
   d : PackedDictionary,
 ) -> Bytes raise Fault {
   let b = @buffer.Buffer()
-  self.unpack_to(d, chunk => b.write_bytes(chunk[:]))
+  self.unpack_to(d, chunk => b.write_bytesview(chunk[:]))
   b.to_bytes()
 }

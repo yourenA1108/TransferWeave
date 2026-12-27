@@ -1,4 +1,5 @@
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct Origin {
   system : String
   release : String
@@ -8,7 +9,7 @@ pub(all) struct Origin {
   numeric_first_positions : Bool
   descriptor_size : Int32
   extended : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 pub struct Directory {

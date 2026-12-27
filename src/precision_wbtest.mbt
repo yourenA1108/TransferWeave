@@ -19,3 +19,13 @@ test "decimal spellings retain sign, exponent and resolution" {
   assert_eq(decimal_parts("200"), ("2", 2))
   assert_eq(decimal_parts("-0.00"), ("0", 0))
 }
+
+///|
+test "JSON limits count containers, not brackets or escaped quotes in strings" {
+  let leaf = Json::string("[\\\"" + "{".repeat(100) + "\\").stringify()
+  let boundary = "[{\"x\":".repeat(32) + leaf + "}]".repeat(32)
+  ignore(parse_json(boundary))
+  assert_true(fails(() => ignore(parse_json("[" + boundary + "]"))))
+  assert_true(fails(() => ignore(parse_json("]".repeat(2) + "[]"))))
+  assert_true(fails(() => ignore(parse_json("{\"x\":0,\"x\":1}"))))
+}

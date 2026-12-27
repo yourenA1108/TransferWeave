@@ -6,13 +6,13 @@ test "VAX V5 descriptor size is taken from MEMBER, not guessed" {
   ])
   let header = alter(alter(bytes, 316, b'3'), 317, b'6')
   let out = @buffer.Buffer()
-  out.write_bytes(header[:640])
+  out.write_bytesview(header[:640])
   for i in 0..<4 {
     let first = 640 + 140 * i
-    out.write_bytes(bytes[first:first + 136])
+    out.write_bytesview(bytes[first:first + 136])
   }
   blanks(out, 16)
-  out.write_bytes(bytes[1200:])
+  out.write_bytesview(bytes[1200:])
   let t = open_table(out.to_bytes(), rows=1)
   assert_eq(t.origin().descriptor_size, 136)
   assert_eq(t.value(0, "d"), Number(4.0))
@@ -23,8 +23,8 @@ test "V5 refuses an appended dataset header and malformed numeric payload" {
   let s = schema("T", [numeric("id")], version=V5)
   let bytes = encode(s, [[Number(1.0)]])
   let buf = @buffer.Buffer()
-  buf.write_bytes(bytes[:])
-  buf.write_bytes(bytes[240:])
+  buf.write_bytesview(bytes[:])
+  buf.write_bytesview(bytes[240:])
   assert_true(
     fails(() => ignore(inspect_source(Source::bytes(buf.to_bytes())))),
   )
@@ -54,8 +54,8 @@ test "one source shared by two independent readers" {
   let a = encode(t.schema(), [t.row(0)])
   let b = encode(t.schema(), [t.row(1)])
   let out = @buffer.Buffer()
-  out.write_bytes(a[:])
-  out.write_bytes(b[:])
+  out.write_bytesview(a[:])
+  out.write_bytesview(b[:])
   let s = Source::bytes(out.to_bytes())
   let x = inspect_source(s.window(0, a.length())).bind()
   let y = inspect_source(s.window(a.length(), b.length())).bind()

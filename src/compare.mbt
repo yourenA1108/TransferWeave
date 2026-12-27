@@ -1,4 +1,5 @@
 ///|
+#derive(@debug.Debug)
 pub(all) struct Comparison {
   keys : Array[String]
   absolute : Double
@@ -6,7 +7,7 @@ pub(all) struct Comparison {
   samples : Int32
   max_rows : Int32
   max_key_bytes : Int32
-} derive(@debug.Debug)
+}
 
 ///|
 pub fn comparison(
@@ -21,6 +22,7 @@ pub fn comparison(
 }
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct CellDifference {
   left_row : Int32
   right_row : Int32
@@ -30,9 +32,10 @@ pub(all) struct CellDifference {
   right : Value?
   left_hex : String
   right_hex : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct Difference {
   schema_changes : Array[Change]
   compared_rows : Int32
@@ -44,7 +47,7 @@ pub(all) struct Difference {
   different_bytes : Int32
   within_tolerance : Int32
   samples : Array[CellDifference]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 /// Exact here means same logical dictionary, order and observation bytes.
@@ -267,13 +270,14 @@ fn Comparison::near(
 ///|
 /// First differing byte of a sampled cell. Indices are zero based.
 /// A null side means that the shorter field ends before this byte.
+#derive(Eq, ToJson, @debug.Debug)
 pub(all) struct WireChange {
   within_cell : Int32
   left_offset : Int32?
   right_offset : Int32?
   left_byte : Int32?
   right_byte : Int32?
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 ///|
 fn wire_change(
