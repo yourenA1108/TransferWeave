@@ -125,7 +125,7 @@ def fixture(tmp,v):
 def stage(tmp,archive,module,dirs,body,files,legacy):
     target=tmp/module.split('/')[-1]
     target.mkdir()
-    (target/'moon.mod').write_text(f'name = "{module}"\nversion = "0.0.1"\nwarnings = "-implicit_impl_as_method"\n','utf8')
+    (target/'moon.mod').write_text(f'name = "{module}"\nversion = "0.0.1"\n','utf8')
     for pkg in dirs:
         dest=target/pkg
         dest.mkdir(parents=True,exist_ok=True)
@@ -165,15 +165,16 @@ def stage(tmp,archive,module,dirs,body,files,legacy):
     probe=MOONXPT if dirs==['.'] else MOONFRAME
     source+=f'test "delivered V5" {{\n  let b=b"{literal}"\n{probe}\n  println("delivery PASS")\n}}\n'
     (target/dirs[0]/'probe_wbtest.mbt').write_text(source,'utf8')
-    result=subprocess.run(['moon','test','--target','wasm-gc'],cwd=target,capture_output=True,encoding='utf8')
-    print(module,result.stdout.strip())
-    reason='XPORT V8 is not supported' if dirs==['.'] else 'LIBV8'
-    lines=result.stdout.splitlines()
-    ok=all(any(line.startswith('rejected v'+v+': ') and reason in line for line in lines)
-           for v in ('8','8-shipment'))
-    if result.returncode or not ok or 'accepted v5' not in lines or 'delivery PASS' not in lines:
-        detail='\n'.join(part[:800] for part in result.stderr.split('Error: ')[1:])
-        raise RuntimeError('recheck baseline scope and result: '+(detail or result.stdout or result.stderr[-1200:]))
+    for backend in ('wasm-gc','js','wasm'):
+        result=subprocess.run(['moon','test','--target',backend],cwd=target,capture_output=True,encoding='utf8')
+        print(module,backend,result.stdout.strip(),flush=True)
+        reason='XPORT V8 is not supported' if dirs==['.'] else 'LIBV8'
+        lines=result.stdout.splitlines()
+        ok=all(any(line.startswith('rejected v'+v+': ') and reason in line for line in lines)
+               for v in ('8','8-shipment'))
+        if result.returncode or not ok or 'accepted v5' not in lines or 'delivery PASS' not in lines:
+            detail='\n'.join(part[:800] for part in result.stderr.split('Error: ')[1:])
+            raise RuntimeError('recheck baseline scope and result: '+(detail or result.stdout or result.stderr[-1200:]))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()

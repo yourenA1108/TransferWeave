@@ -21,7 +21,9 @@
 | [MoonXPT 0.1.0](https://github.com/any07557-wq/-MoonXPT/blob/bad7ec0158c5585b3a2ba1b0fe99528cfa1ffd7a/metadata.mbt#L37-L40) | read_library(input_from_bytes(...)) | 接受 / 版本拒绝 | 仅验证库头入口，未跑原生 CLI |
 | TransferWeave | verify、migrate、restore、compare | 都接受 | V5 明示 3 行，V8 读取 OBSV8 行数。独立工具核验两端 |
 
-复跑前按 README 编译 JS 并安装验证依赖，随后用 moonc 1.0.0-rc2+ca74ebe6d 执行 `python tools/competitors.py`。脚本从 GitHub 取两份固定提交、核对 ZIP 注释的提交号。在隔离模块中保留目标包原始生产源码和所需导入，仅注入读同一份字节的白盒调用。未运行两个完整项目及其全部依赖。主编译器 0.10.17 无法编译对照版 MoonFrame 的部分新语法，切换编译器后复测成功。
+复跑前按 README 编译 JS 并安装验证依赖，随后用 moonc 1.0.0-rc2+ca74ebe6d 执行 `python tools/competitors.py`。脚本从 GitHub 取两份固定提交、核对 ZIP 注释的提交号。在隔离模块中保留目标包原始生产源码和所需导入，仅注入读同一份字节的白盒调用。未运行两个完整项目及其全部依赖。0.10.17 无法编译对照版 MoonFrame 的部分新语法，对照运行采用 RC2。
+
+0.4.0 候选复测将两套外部读取入口分别编译到 JS、Wasm 和 Wasm GC，移除给外部模块附加的警告配置。六种组合分别验证四项行为，合计 24 项通过。每种组合都接受基准 V5，拒绝基准 V8 及出货 V8，并正确读取本库交付的出货 V5。这是固定源码和样表下的交接结果，不代表其他入口和后续版本。外部模块沿用编译器默认警告选项，严格零警告的结论仅适用于本库和下游示例。
 
 ## V5 下游交接实测
 
