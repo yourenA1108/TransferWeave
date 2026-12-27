@@ -6,9 +6,9 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
-[已发布的 Mooncakes 0.3.5](https://mooncakes.io/docs/yourenA1108/transferweave@0.3.5) · [双工具链验证及离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
+[Mooncakes 0.4.0](https://mooncakes.io/docs/yourenA1108/transferweave@0.4.0) · [RC3 持续集成与离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
 
-当前分支为 **0.4.0 候选源码**，使用 moonc 1.0.0-rc2。使用 0.10.17 时可安装已发布的 0.3.5，或按[兼容导出步骤](docs/verification.md#旧编译器复验)测试当前源码。商业 SAS 实机读回仍待验证。
+**快速复现**　使用 moonc `1.0.0-rc3+59b6157b9` 在项目根目录执行 `moon run src/demo --deny-warn`。示例在内存中生成两张表，检查普通交付和含空格列名的往返结果。若真实恢复值或别名不一致，示例会失败。详见[验证步骤](#三分钟验证)、[安装和库示例](#嵌入-moonbit)及[九项验收对照](docs/acceptance.md)。
 
 ## 两份 V5 一模一样，清单却拿错了
 
@@ -16,19 +16,19 @@
 
 ## 直接验证带空格的 V8 字段名
 
-0.3.5 支持 `a b`、`a_b`、`a-b` 同表共存，分配的 V5 短名依次是 `A_B1`、`A_B`、`A_B2`。恢复时逐列还原原名、标签和观测值。运行 `moon test src/variable_names_wbtest.mbt --target js`，或在离线页点击「含空格列名」。[查看七列样例、命令和独立读回结果](docs/v8-names.md)。
+0.4.0 支持 `a b`、`a_b`、`a-b` 同表共存，分配的 V5 短名依次是 `A_B1`、`A_B`、`A_B2`。恢复时逐列还原原名、标签和观测值。运行 `moon test src/variable_names_wbtest.mbt --target js`，或在离线页点击「含空格列名」。[查看七列样例、命令和独立读回结果](docs/v8-names.md)。
 
-0.3.5 同时支持 V8 扩展表名。选择交付 V5、配套 JSON 和原始 V8 后，离线页直接比较原件与实际恢复件。即使清单和 V5 配套，拿错批次时也会停止下载。[第三方写入的六列样本](docs/v8-names.md#独立写入再交给另一套软件读取)由 Python xport 生成，ReadStat 分别读回三个阶段的文件。
+0.4.0 同时支持 V8 扩展表名。选择交付 V5、配套 JSON 和原始 V8 后，离线页直接比较原件与实际恢复件。即使清单和 V5 配套，拿错批次时也会停止下载。[第三方写入的六列样本](docs/v8-names.md#独立写入再交给另一套软件读取)由 Python xport 生成，ReadStat 分别读回三个阶段的文件。
 
 ## 自动验收和差异定位
 
-0.3.5 支持 [compare 的严格退出码和字节定位](docs/usage.md#对比结果与字节位置)。开启 `--fail-on-difference` 后，发现差异返回 2。启用 `wire_detail` 可定位到两个文件中首个不同字节，即使长文本前 64 字节完全相同。数值容差对 IBM 原始精度求差，顺序对比与连续的键匹配按块读取。见[独立验证和读请求计数](docs/verification.md)。
+0.4.0 支持 [compare 的严格退出码和字节定位](docs/usage.md#对比结果与字节位置)。开启 `--fail-on-difference` 后，发现差异返回 2。启用 `wire_detail` 可定位到两个文件中首个不同字节，即使长文本前 64 字节完全相同。数值容差对 IBM 原始精度求差，顺序对比与连续的键匹配按块读取。见[独立验证和读请求计数](docs/verification.md)。
 
 ## 与已有 XPORT 读者的分工
 
 如果任务仅需读取 V5，已有 MoonBit 工具可以完成。这里处理的是交付给旧系统之后，怎样恢复原始 V8 字典，并证明哪些内容发生了变化。
 
-| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的 read_library 与 Reader | TransferWeave 0.3.5 |
+| 用同一批数据验证 | MoonFrame 0.10.0 的 XPORT 入口 | MoonXPT 0.1.0 的 read_library 与 Reader | TransferWeave 0.4.0 |
 |---|---|---|---|
 | V5 对照文件 | 接受 | 接受 | 接受 |
 | V8 同前缀长名、长标签与日期格式 | 拒绝 LIBV8 | 拒绝该版本 | 读入，生成 V5 和配套清单，再恢复 V8 |
@@ -41,7 +41,7 @@
 
 ## SAS 兼容性
 
-0.3.5 使用有上游 SAS 导出记录的 V8 文件与原生表交叉验证，并按 SAS 论文示例逐字节检查 V5、V8、LABELV9 写出。安装验证依赖后执行 `python tools/sas_reference.py`。本机尚无授权 SAS 运行结果。请查看[证据、限制和双向实测入口](docs/sas.md)。
+0.4.0 使用有上游 SAS 导出记录的 V8 文件与原生表交叉验证，并按 SAS 论文示例逐字节检查 V5、V8、LABELV9 写出。安装验证依赖后执行 `python tools/sas_reference.py`。本机尚无授权 SAS 运行结果。请查看[证据、限制和双向实测入口](docs/sas.md)。
 
 ## 在浏览器里验证
 
@@ -51,7 +51,7 @@
 
 ## 三分钟验证
 
-本分支的主工具链为 moonc `1.0.0-rc2+ca74ebe6d`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
+本版验收工具链为 moonc `1.0.0-rc3+59b6157b9`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
 
 使用 Python 3.13 执行 `python tools/recheck.py`，依次核对格式、接口、三个后端和独立下游项目。主源码直接启用严格检查。以下为最短复现步骤。更多测试见[验证记录](docs/verification.md)。
 
@@ -63,7 +63,7 @@ moon test --target js,wasm-gc,wasm --deny-warn
 moon run src/demo --deny-warn
 ```
 
-示例应打印 `rows: 2, identical: true`，随后输出包含 `.A` 和南京的记录。使用真实文件入口时，先建一个空输出目录。命令拒绝覆盖已有文件，重复演示请换目录名。
+示例应打印 `rows: 2, identical: true`，随后输出包含 `.A` 和南京的记录，以及 `a b, a_b, a-b -> A_B1, A_B, A_B2 -> V8 bytes identical`。使用真实文件入口时，先建一个空输出目录。命令拒绝覆盖已有文件，重复演示请换目录名。
 
 ```sh
 mkdir trial
@@ -79,13 +79,13 @@ node tools/xpt.mjs view trial/back.xpt --options "@examples/filter.json"
 
 ## 嵌入 MoonBit
 
-验证本分支时执行 `moon package` 和 `python tools/consumer.py`。脚本会解压实际的本地包，新建工程并运行三后端示例。0.4.0 尚未发布，不要在这个候选分支使用 `--registry`。下面的安装命令指向正式版 0.3.5，适用于 moonc 0.10.17。
+执行 `python tools/consumer.py --registry` 可在全新项目中从 Mooncakes 安装 0.4.0，逐一核对源码、清单、接口和许可证，在 JS、Wasm GC 和 Wasm 下调用迁移、恢复、对比、稀疏读取、CSV 导入和转码。仅验证本地包时执行 `moon package` 和 `python tools/consumer.py`。
 
 在现有 MoonBit 工程中安装并在目标包的 `moon.pkg` 导入。完整示例见 [src/demo](src/demo/main.mbt)。源码开发时可用 moon.work 指向本仓库，验证正式安装时请在独立目录执行。
 
 ```sh
 moon update
-moon add yourenA1108/transferweave@0.3.5
+moon add yourenA1108/transferweave@0.4.0
 ```
 
 ```moonbit
@@ -118,7 +118,7 @@ fn select_pending(bytes : Bytes) -> Bytes raise @x.Fault {
 
 ## 适用边界
 
-不读取 SAS7BDAT、CPORT、压缩数据、多成员归档或外部格式目录。编码需明确，默认 UTF-8。接受的命名和列宽是限定子集。V5 未记录行数且尾部可解释成多种行数时，请先用 `inspect` 并从交付清单取得准确行数。无法仅靠文件本身发现所有整行丢失。每个文件小于 2 GiB。适合单机统计数据交换。
+不读取 SAS7BDAT、CPORT、压缩数据、多成员归档或外部格式目录。编码需明确，默认 UTF-8。V8 名称按选定编码限制为 1 至 32 字节，支持内部和前导空格，尾随空格按格式填充处理。V5 使用短标识符。V5 未记录行数且尾部可解释成多种行数时，请先用 `inspect` 并从交付清单取得准确行数。无法仅靠文件本身发现所有整行丢失。每个文件小于 2 GiB。适合单机统计数据交换。
 
 MIT 许可。现有生态已有 V5 读写，项目的核心贡献是 V8 扩展记录、可恢复的跨版本交付和原始字节核对。
 

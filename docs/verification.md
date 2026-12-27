@@ -1,14 +1,20 @@
 # 复验记录
 
-## 0.4.0 候选源码复验
+## 0.4.0 验收复验
+
+工具链固定为 moonc `1.0.0-rc3+59b6157b9`。RC3 将仅有私有字段的公开结构体提示为警告。将导入、转码、稀疏读取三个计划改成不透明类型，公开构造入口和方法不变。独立包通过实际导入、输出、转码宽度和列投影验证三个 API。`moon run src/demo --deny-warn` 对比普通交付和扩展名称示例，出现错列或观测变化会失败。完整证据路径见[九项验收对照](acceptance.md)。
+
+### 从 RC2 迁移到 RC3
 
 本轮针对上版 `3f74f7c` 的 RC2 检查失败。原始三后端 `moon check --deny-warn` 在首轮报出 114 条错误，另有 JS 导出配置警告。采用前置 `#derive`、`write_bytesview`、`capacity=`、`#export_name` 和可执行包声明，移除对 20、27 和隐式方法提升警告的豁免。主工具链的检查、构建、测试与示例均启用 `--deny-warn`，复验脚本还会拒绝构建工具输出的警告。
 
 - 复跑 `moon fmt --check`、`moon check --target js,wasm-gc,wasm --deny-warn`、`moon build --release --target js,wasm-gc,wasm --deny-warn` 和 `moon test --target js,wasm-gc,wasm --deny-warn`。三个后端各 95 项，新增 [JSON 深度边界](../src/precision_wbtest.mbt)。字典和查询在解析前按容器限制到 64 层，不把引号内的括号、反斜线和转义引号计入深度。第 65 层或重复键须报错。
-- `python tools/recheck.py` 检查生成接口是否改变，按真实压缩包新建下游工程。新建工程也启用严格检查，防止库已更新、消费者仍在使用弃用配置。RC2 运行离线页、两份 CDC 表和两种第三方读取器的抽查。与前版一样，SAS 引用文件和实机运行结果分开记录。
-- 版本升至 0.4.0 候选，原因是编译器要求变化。0.3.5 的已发布包不受影响。此分支没有发布到注册表。
+- `python tools/recheck.py` 检查生成接口是否改变，按真实压缩包新建下游工程。新建工程也启用严格检查，防止库已更新、消费者仍在使用弃用配置。RC3 运行离线页、两份 CDC 表和两种第三方读取器的对照。与前版一样，SAS 引用文件和实机运行结果分开记录。
+- 0.4.0 调整主工具链要求，旧版本发布物保持原样。
 
 ## 旧编译器复验
+
+以下仅供需要旧编译器的使用者参考。竞赛验收和两个 CI 任务均使用 RC3。
 
 0.10.17 无法解析 `#derive`。保留一套手写源码，由[导出工具](../tools/legacy.py)将派生声明、旧参数名和隐式提升的 trait 方法转换为旧编译器支持的明确声明。两个版本均使用同一份业务实现和测试。请用 0.10.17+093cb8f9c 从仓库根目录执行，目标目录必须尚不存在。
 
@@ -46,7 +52,7 @@ python ../transferweave-010/tools/recheck.py
 
 ## 公开交付复验
 
-[GitHub Actions](../.github/workflows/check.yml) 的 check 任务使用 moonc 1.0.0-rc2+ca74ebe6d，验证主源码和下游应用，运行外部文件、SAS 资料、[两套生态读取器](research.md)和离线浏览器复验。legacy 任务使用 0.10.17 严格检查兼容导出。两份 CDC 公共调查表另行运行 `python tools/recheck.py --nhanes`。公开包的 `--registry` 检查仅在已发布版本对应的主分支执行。
+[GitHub Actions](../.github/workflows/check.yml) 的两项任务都核对 `moonc v1.0.0-rc3+59b6157b9`。check 任务验证检查、构建、单元测试、独立写入、第三方读取、离线页面和生成接口。downstream 任务用临时数据检验包内文件清单，在全新项目验证公开接口，主分支额外从 Mooncakes 安装。CDC 两份表可另行运行 `python tools/recheck.py --nhanes`。
 
 ## 早期本地结论
 

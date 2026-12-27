@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      MOONBIT_INSTALL_VERSION: "1.0.0-rc2+ca74ebe6d"
+      MOONBIT_INSTALL_VERSION: "1.0.0-rc3+59b6157b9"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,6 +22,7 @@ jobs:
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          "$HOME/.moon/bin/moon" version --all | grep -F "moonc v$MOONBIT_INSTALL_VERSION "
       - name: Build, test and run
         run: |
           python tools/recheck.py
@@ -49,18 +50,15 @@ jobs:
           path: work/TransferWeave.html
           if-no-files-found: error
           retention-days: 30
-      - name: Verify the published consumer in a new project
-        if: github.ref == 'refs/heads/main'
-        run: python tools/consumer.py --registry
       - name: Check MoonFrame and MoonXPT delivery and V8 restoration
         run: python tools/competitors.py
       - name: Verify generated interfaces and checkout
         run: git diff --exit-code -- src
-  legacy:
+  downstream:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      MOONBIT_INSTALL_VERSION: "0.10.17+093cb8f9c"
+      MOONBIT_INSTALL_VERSION: "1.0.0-rc3+59b6157b9"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,14 +69,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install 0.10.17 for the legacy export
+      - name: Install pinned compiler
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
-      - name: Check the exported 0.10.17 sources on three targets
+          "$HOME/.moon/bin/moon" version --all | grep -F "moonc v$MOONBIT_INSTALL_VERSION "
+      - name: Verify a real package and its public API in a new project
         run: |
-          python tools/legacy.py "$RUNNER_TEMP/legacy"
-          mkdir -p "$RUNNER_TEMP/legacy/work"
-          touch "$RUNNER_TEMP/legacy/work/must-not-ship.xpt"
-          python "$RUNNER_TEMP/legacy/tools/recheck.py"
-          git diff --exit-code -- src
+          mkdir -p work
+          touch work/must-not-ship.xpt
+          moon package
+          python tools/consumer.py
+      - name: Install this release from Mooncakes on main
+        if: github.ref == 'refs/heads/main'
+        run: python tools/consumer.py --registry
