@@ -58,8 +58,10 @@ with tempfile.TemporaryDirectory(dir=root/'work') as tmp:
                 file=(root/n).resolve()
                 if not file.is_relative_to(root) or not file.is_file() or file.read_bytes()!=z.read(n):
                     raise ValueError('package differs from current source: '+n)
-            if any(n.startswith(('work/','_build/','.git/')) or n.endswith(('.xpt','.zip','.exe')) for n in members):
-                raise ValueError('unexpected packaged data')
+            unexpected=[n for n in members if n.startswith(('work/','_build/','.git/','.mooncakes/'))
+                        or n.lower().endswith(('.xpt','.zip','.exe','.pyc'))]
+            if unexpected:
+                raise ValueError('unexpected packaged data: '+str(unexpected[:6]))
             print(archive.name,len(members),'members',flush=True)
             z.extractall(lib)
         (Path(tmp)/'moon.work').write_text('members = ["consumer", "dependency"]\n','utf8')

@@ -9,13 +9,13 @@ jobs:
     env:
       MOONBIT_INSTALL_VERSION: "1.0.0-rc2+ca74ebe6d"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install pinned compiler
@@ -43,7 +43,7 @@ jobs:
           python -m pip install playwright==1.60.0
           python tools/browser_test.py --browser "$(command -v google-chrome)" --visit work/visit
       - name: Archive verified offline demo
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TransferWeave-offline-demo
           path: work/TransferWeave.html
@@ -62,13 +62,13 @@ jobs:
     env:
       MOONBIT_INSTALL_VERSION: "0.10.17+093cb8f9c"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install 0.10.17 for the legacy export
@@ -78,5 +78,7 @@ jobs:
       - name: Check the exported 0.10.17 sources on three targets
         run: |
           python tools/legacy.py "$RUNNER_TEMP/legacy"
+          mkdir -p "$RUNNER_TEMP/legacy/work"
+          touch "$RUNNER_TEMP/legacy/work/must-not-ship.xpt"
           python "$RUNNER_TEMP/legacy/tools/recheck.py"
           git diff --exit-code -- src

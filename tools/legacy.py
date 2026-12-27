@@ -51,12 +51,18 @@ def export(out):
                 dest.write_bytes(lower(file.read_text('utf8')).encode('utf8'))
             else:
                 shutil.copyfile(file, dest)
-    # moon package 0.10.17 otherwise emits an empty ZIP in an ignored ancestor.
-    if shutil.which('git') and subprocess.run(['git', 'check-ignore', '-q', 'moon.mod'],
-                                             cwd=out, stderr=subprocess.DEVNULL).returncode == 0:
-        if (ROOT/'.gitignore').exists():
-            shutil.copyfile(ROOT/'.gitignore', out/'.gitignore')
-        subprocess.run(['git', 'init', '-q'], cwd=out, check=True)
+    # Copy packaging rules even when the export's parent does not ignore it.
+    # Otherwise the offline HTML and local XPT fixtures can leak into moon package.
+    rules = ROOT/'.gitignore'
+    if rules.is_file():
+        shutil.copyfile(rules, out/'.gitignore')
+    else:
+        (out/'.gitignore').write_text('/work/\n/_build/\n/target/\n/.mooncakes/\n__pycache__/\n*.xpt\n*.zip\n','utf8')
+    if shutil.which('git'):
+        status = subprocess.run(['git', 'check-ignore', '-q', 'moon.mod'],
+                                cwd=out, stderr=subprocess.DEVNULL).returncode
+        if status != 1:  # ignored ancestor or no enclosing Git worktree
+            subprocess.run(['git', 'init', '-q'], cwd=out, check=True)
     for cmd in (['fmt'], ['check','--target','js,wasm-gc,wasm','--deny-warn'], ['info']):
         subprocess.run(['moon',*cmd], cwd=out, check=True)
     print('0.10.17 source export ready:', out)
