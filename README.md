@@ -6,7 +6,9 @@
 
 [使用手册](docs/usage.md) · [格式、算法与边界](docs/design.md) · [同输入生态对照](docs/research.md) · [验证记录](docs/verification.md) · [来源与许可](NOTICE.md)
 
-[Mooncakes 0.3.5](https://mooncakes.io/docs/yourenA1108/transferweave@0.3.5) · [双工具链验证及离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
+[已发布的 Mooncakes 0.3.5](https://mooncakes.io/docs/yourenA1108/transferweave@0.3.5) · [双工具链验证及离线演示下载](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) · [五项验收表](docs/commitments.md)
+
+当前分支为 **0.4.0 候选源码**，使用 moonc 1.0.0-rc2。使用 0.10.17 时可安装已发布的 0.3.5，或按[兼容导出步骤](docs/verification.md#旧编译器复验)测试当前源码。商业 SAS 实机读回仍待验证。
 
 ## 两份 V5 一模一样，清单却拿错了
 
@@ -49,16 +51,16 @@
 
 ## 三分钟验证
 
-已测主工具链为 moonc `0.10.17+093cb8f9c`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
+本分支的主工具链为 moonc `1.0.0-rc2+ca74ebe6d`。库只用 MoonBit core。命令行需 Node.js 24。所有命令从仓库根目录运行。Windows PowerShell 和 Bash 均可逐行执行。
 
-**在两套环境中分别运行 `python tools/recheck.py`。** 使用 Python 3.13。主工具链严格检查格式、接口与警告。1.0.0-rc2 会报告旧版语法弃用，脚本保留诊断并测试三个后端。[查看两个环境的差异](docs/verification.md)。以下为主工具链的分步命令。
+使用 Python 3.13 执行 `python tools/recheck.py`，依次核对格式、接口、三个后端和独立下游项目。主源码直接启用严格检查。以下为最短复现步骤。更多测试见[验证记录](docs/verification.md)。
 
 ```sh
 moon version --all
 moon check --deny-warn
 moon build --release --target js --deny-warn
-moon test --deny-warn
-moon run src/demo
+moon test --target js,wasm-gc,wasm --deny-warn
+moon run src/demo --deny-warn
 ```
 
 示例应打印 `rows: 2, identical: true`，随后输出包含 `.A` 和南京的记录。使用真实文件入口时，先建一个空输出目录。命令拒绝覆盖已有文件，重复演示请换目录名。
@@ -77,7 +79,7 @@ node tools/xpt.mjs view trial/back.xpt --options "@examples/filter.json"
 
 ## 嵌入 MoonBit
 
-可先在仓库根目录执行 `python tools/consumer.py --registry`。它会新建独立项目，从 Mooncakes 安装 0.3.5，核对生产源码、测试、接口、清单及许可证，再用三个后端运行下游测试。需要联网，所在目录及上级不可包含 `moon.work`。
+验证本分支时执行 `moon package` 和 `python tools/consumer.py`。脚本会解压实际的本地包，新建工程并运行三后端示例。0.4.0 尚未发布，不要在这个候选分支使用 `--registry`。下面的安装命令指向正式版 0.3.5，适用于 moonc 0.10.17。
 
 在现有 MoonBit 工程中安装并在目标包的 `moon.pkg` 导入。完整示例见 [src/demo](src/demo/main.mbt)。源码开发时可用 moon.work 指向本仓库，验证正式安装时请在独立目录执行。
 

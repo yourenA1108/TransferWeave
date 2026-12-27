@@ -1,5 +1,24 @@
 # 复验记录
 
+## 0.4.0 候选源码复验
+
+本轮针对上版 `3f74f7c` 的 RC2 检查失败。原始三后端 `moon check --deny-warn` 在首轮报出 114 条错误，另有 JS 导出配置警告。采用前置 `#derive`、`write_bytesview`、`capacity=`、`#export_name` 和可执行包声明，移除对 20、27 和隐式方法提升警告的豁免。主工具链的检查、构建、测试与示例均启用 `--deny-warn`，复验脚本还会拒绝构建工具输出的警告。
+
+- 复跑 `moon fmt --check`、`moon check --target js,wasm-gc,wasm --deny-warn`、`moon build --release --target js,wasm-gc,wasm --deny-warn` 和 `moon test --target js,wasm-gc,wasm --deny-warn`。三个后端各 95 项，新增 [JSON 深度边界](../src/precision_wbtest.mbt)。字典和查询在解析前按容器限制到 64 层，不把引号内的括号、反斜线和转义引号计入深度。第 65 层或重复键须报错。
+- `python tools/recheck.py` 检查生成接口是否改变，按真实压缩包新建下游工程。新建工程也启用严格检查，防止库已更新、消费者仍在使用弃用配置。RC2 运行离线页、两份 CDC 表和两种第三方读取器的抽查。与前版一样，SAS 引用文件和实机运行结果分开记录。
+- 版本升至 0.4.0 候选，原因是编译器要求变化。0.3.5 的已发布包不受影响。此分支没有发布到注册表。
+
+## 旧编译器复验
+
+0.10.17 无法解析 `#derive`。保留一套手写源码，由[导出工具](../tools/legacy.py)将派生声明、旧参数名和隐式提升的 trait 方法转换为旧编译器支持的明确声明。两个版本均使用同一份业务实现和测试。请用 0.10.17+093cb8f9c 从仓库根目录执行，目标目录必须尚不存在。
+
+```sh
+python tools/legacy.py ../transferweave-010
+python ../transferweave-010/tools/recheck.py
+```
+
+脚本只在新目录里用 0.10.17 排版和生成接口，随后运行三后端严格检查。若父仓库忽略该路径，脚本会在新目录初始化一个空 Git 仓库，避免旧打包器产生空 ZIP。无提交、远端或上传。旧编译器的测试针对导出副本，无法用它直接构建未转换的 0.4.0 源码。
+
 ## 0.3.5 新增复验
 
 主工具链三个后端各 94 项。先构建 JS，再运行 `node tools/stress.mjs` 统计读取回调。下表使用 Node 24.22.3、两个 25,000 行的输入，每行 24 字节。数字是每次比较两侧合计的实际回调次数，含元数据读取，不能解释为运行时间倍数。
@@ -27,11 +46,7 @@
 
 ## 公开交付复验
 
-[GitHub Actions](https://github.com/yourenA1108/TransferWeave/actions/workflows/check.yml) 运行两份任务。主任务严格检查 moonc 0.10.17+093cb8f9c 的格式、生成接口、构建、测试和示例，并运行外部文件、SAS 资料和离线浏览器复验。成功运行的附件 TransferWeave-offline-demo 中含离线 HTML，保留 30 天。两份 CDC 公共调查表需要另行运行 `python tools/recheck.py --nhanes`。
-
-兼容任务使用 moonc 1.0.0-rc2+ca74ebe6d。两版均可运行 `python tools/recheck.py`。RC2 的 `#derive` 语法和部分新参数名无法在 0.10.17 上编译。RC2 先显示完整检查诊断，然后对旧语法与弃用项（20、27）作兼容处理，其他警告仍视作错误。格式及接口文本由主工具链核对，避免新版输出改写仓库文件。RC2 额外执行[两套外部读取器交接测试](research.md)。直接在 RC2 执行 `moon check --deny-warn` 仍会把旧语法的弃用警告判为错误。
-
-[0.3.1 发布基线](https://github.com/yourenA1108/TransferWeave/commit/6c661a4363257339574e72a0f1d2cc3a6c3fe8d4) 的 95 个发布文件已经在独立模块下载逐字节核对。后续验证脚本和说明随仓库更新。使用 `python tools/consumer.py --registry` 可重新从包管理器解析版本，核对 `src/`、`moon.mod` 和 `LICENSE` 共 58 个文件并在三个后端运行下游示例。命令不允许使用父目录的本地工作区，Moon 可复用已下载的同版本缓存。
+[GitHub Actions](../.github/workflows/check.yml) 的 check 任务使用 moonc 1.0.0-rc2+ca74ebe6d，验证主源码和下游应用，运行外部文件、SAS 资料、[两套生态读取器](research.md)和离线浏览器复验。legacy 任务使用 0.10.17 严格检查兼容导出。两份 CDC 公共调查表另行运行 `python tools/recheck.py --nhanes`。公开包的 `--registry` 检查仅在已发布版本对应的主分支执行。
 
 ## 早期本地结论
 
@@ -97,6 +112,5 @@ python tools/build_lab.py
 ## 尚未验证或已知限制
 
 - 在本机 0.10.17 环境把源码 ZIP 解压到外层 Git 仓库忽略的 work 下时，moon package 返回成功但 ZIP 为零条目。相同 ZIP 在普通目录解压后可完整打包。consumer.py 要求关键文件齐全并与当前源码内容相同。不要在上级仓库忽略的目录中解压复验。交接快照的展开工程使用独立本地克隆，源码 ZIP 不含 Git。
-- 独立候选工具链 1.0.0-rc2+ca74ebe6d 可跑 JS 和 Wasm GC 的非严格测试，旧 derive、Buffer 和 JSON API 有弃用警告；该版严格模式未通过，CI 固定主版本。Windows Native 缺 MSVC 与 Windows SDK，无法构建。项目不承诺该后端。
-- 本地复跑可复用有固定摘要的两份公共输入和现成的 Python 环境。全新机器下载取决于 CDC、PyPI、GitHub 和工具链服务可用性。未运行 GitHub 托管 CI，未测试商业 SAS、真实外部 V8 用户环境或 Mooncakes 安装。
-- 本期正式截止时间、身份和公开仓库待核。未获批的技术目标未被当作官方承诺。
+- Windows Native 未列入本项目承诺。商业 SAS 尚未对本库输出执行双向实测。新机器下载公共输入和依赖取决于远端服务的可用性。
+- 截止日和复审结果以赛事方通知为准。项目工程测试独立于赛事验收。
