@@ -10,7 +10,7 @@ import subprocess
 root = Path(__file__).resolve().parents[1]
 web = root/'tools/lab'
 build = root/'_build/js/release/build/bridge/bridge.js'
-core = Path(os.environ.get('MOON_HOME', Path.home()/'.moon'))/'lib/core'
+core = Path(os.environ.get('MOON_TOOLCHAIN_ROOT') or os.environ.get('MOON_HOME') or Path.home()/'.moon')/'lib/core'
 subprocess.run(['moon','build','--release','--target','js','--deny-warn'],cwd=root,check=True)
 
 def read(p):

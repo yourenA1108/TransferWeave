@@ -102,6 +102,26 @@ fn check() -> Unit raise @x.Fault {
   let (_,points)=@x.compare_with_offsets(@x.open_table(a),u)
   if points.length()!=1 || points[0].unwrap().right_offset!=Some(start+15) {abort("wrong byte position")}
   if u.profile(@x.query(),options=@x.profile_options(group_by=["k"])).groups.length()!=2 {abort("group collapse")}
+  // Use all three opaque plan types from an independent package. A successful
+  // library check alone cannot prove that a downstream user can call them.
+  let csv = @x.Source::bytes(b"id,code\n1,North\n2,South\n")
+  let fields = @x.schema("STOPS", [@x.numeric("id"), @x.character("code", 8)])
+  let incoming : @x.ImportPlan = @x.plan_import(csv, fields)
+  if incoming.report().rows != 2 || incoming.schema().dataset != "STOPS" { abort("CSV import plan") }
+  let mut imported = 0
+  incoming.write_to(b => imported += b.length())
+  let raw = @x.import_csv(csv,fields)
+  if imported != raw.length() { abort("CSV write size") }
+  let records = @x.open_table(raw)
+  let edit : @x.RecodePlan = @x.plan_recode(records, @x.recode_options(sizing=Compact))
+  if edit.schema().fields[1].width != 5 { abort("compact width") }
+  let mut emitted = 0
+  edit.write_to(b => emitted += b.length())
+  if emitted == 0 { abort("empty recode") }
+  let pick : @x.SparsePlan = records.sparse_plan(@x.query(columns=["code"]))
+  if pick.cost().result_bytes != 8 || pick.collect() != [[Text("North")],[Text("South")]] {
+    abort("sparse plan")
+  }
   println("consumer PASS")
 }
 fn main {check() catch {e=>abort(e.description())}}

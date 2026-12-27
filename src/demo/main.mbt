@@ -21,7 +21,24 @@ fn demo() -> Unit raise @x.Fault {
   )
   let result = @x.compare(table, restored)
   println("rows: \{result.compared_rows}, identical: \{result.identical()}")
+  if !result.identical() {
+    abort("shipment round trip changed data")
+  }
   println(restored.csv(@x.query(filter=IsMissing("shipment_inspected"))))
+  // The V5 aliases must protect a legal name even when it appears second.
+  let names = @x.schema("Batch 07", [
+    @x.numeric("a b"),
+    @x.numeric("a_b"),
+    @x.numeric("a-b"),
+  ])
+  let original = @x.encode(names, [[Number(15.0), Missing('A'), Missing('_')]])
+  let (short, dict) = @x.open_table(original).migrate()
+  let aliases = dict.legacy.fields.map(f => f.name)
+  let back = dict.bind(@x.Source::bytes(short)).restore(dict)
+  if aliases != ["A_B1", "A_B", "A_B2"] || back != original {
+    abort("name collision or lost missing code")
+  }
+  println("a b, a_b, a-b -> " + aliases.join(", ") + " -> V8 bytes identical")
 }
 
 ///|

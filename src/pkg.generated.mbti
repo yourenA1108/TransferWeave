@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "yourenA1108/transferweave"
 
 import {
@@ -315,9 +315,7 @@ pub(all) struct ImportOptions {
   trim_end : Bool
 }
 
-pub struct ImportPlan {
-  // private fields
-}
+type ImportPlan
 pub fn ImportPlan::report(Self) -> ImportReport
 pub fn ImportPlan::schema(Self) -> Schema
 pub fn ImportPlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
@@ -490,9 +488,7 @@ pub(all) struct RecodeOptions {
   label : String?
 }
 
-pub struct RecodePlan {
-  // private fields
-}
+type RecodePlan
 pub fn RecodePlan::schema(Self) -> Schema
 pub fn RecodePlan::widths(Self) -> Array[WidthReport]
 pub fn RecodePlan::write_to(Self, (Bytes) -> Unit raise Fault) -> Unit raise Fault
@@ -602,9 +598,7 @@ pub fn Source::new(Int32, (Int32, Int32) -> Bytes raise Fault, block? : Int32) -
 pub fn Source::read(Self, Int32, Int32) -> Bytes raise Fault
 pub fn Source::window(Self, Int32, Int32) -> Self raise Fault
 
-pub struct SparsePlan {
-  // private fields
-}
+type SparsePlan
 pub fn SparsePlan::collect(Self, maximum? : Int32) -> Array[Array[Value]] raise Fault
 pub fn SparsePlan::cost(Self) -> ReadCost
 pub fn SparsePlan::scan(Self, (Int32, Array[Value]) -> Bool raise Fault) -> SparseResult raise Fault

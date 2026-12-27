@@ -26,12 +26,12 @@ priv struct Gather {
 }
 
 ///|
-pub struct SparsePlan {
-  priv execution : Execution
-  priv predicate : Condition
-  priv filters : Gather
-  priv results : Gather
-  priv mapping : Array[Int32]
+struct SparsePlan {
+  execution : Execution
+  predicate : Condition
+  filters : Gather
+  results : Gather
+  mapping : Array[Int32]
 }
 
 ///|

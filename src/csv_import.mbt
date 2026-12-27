@@ -137,12 +137,12 @@ fn Importer::pass(
 }
 
 ///|
-pub struct ImportPlan {
-  priv source : Source
-  priv target : Layout
-  priv options : ImportOptions
-  priv report_ : ImportReport
-  priv observations : Fingerprint
+struct ImportPlan {
+  source : Source
+  target : Layout
+  options : ImportOptions
+  report_ : ImportReport
+  observations : Fingerprint
 }
 
 ///|

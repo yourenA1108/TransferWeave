@@ -63,11 +63,11 @@ pub(all) struct WidthReport {
 }
 
 ///|
-pub struct RecodePlan {
-  priv input : Table
-  priv target : Layout
-  priv ids : Array[Int32]
-  priv report : Array[WidthReport]
+struct RecodePlan {
+  input : Table
+  target : Layout
+  ids : Array[Int32]
+  report : Array[WidthReport]
 }
 
 ///|
